@@ -20,19 +20,11 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: cargo test --locked
-      - name: Resolve desktop dependencies
-        run: |
-          if [ ! -f editor/Cargo.lock ]; then
-            cargo generate-lockfile --manifest-path editor/Cargo.toml
-            echo "::group::Initial editor lockfile"
-            cat editor/Cargo.lock
-            echo "::endgroup::"
-          fi
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
@@ -41,3 +33,10 @@ jobs:
           restore-keys: |
             editor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('editor/Cargo.lock') }}-
       - run: cargo test --locked --manifest-path editor/Cargo.toml
+      - name: Inspect Rust formatting
+        if: always() && runner.os == 'Linux'
+        run: |
+          cargo fmt --manifest-path editor/Cargo.toml
+          echo "::group::Editor formatting"
+          git diff --no-color -- editor/src
+          echo "::endgroup::"

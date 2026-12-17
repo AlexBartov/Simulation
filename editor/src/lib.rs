@@ -1,6 +1,9 @@
 //! Document, playback and geometry shared by the desktop UI and its tests.
 pub mod scene;
 pub mod project;
+pub mod mesh;
+pub mod world;
+pub mod render;
 
 #[cfg(test)]
 mod tests {
