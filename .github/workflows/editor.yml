@@ -40,3 +40,20 @@ jobs:
           echo "::group::Editor formatting"
           git diff --no-color -- editor/src
           echo "::endgroup::"
+      - run: cargo build --locked --manifest-path editor/Cargo.toml
+      - name: Smoke-test the window, capture playback and change scenes
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick mesa-vulkan-drivers ffmpeg
+          xvfb-run -a -s '-screen 0 1440x960x24' bash editor/record.sh
+      - uses: actions/upload-artifact@v6
+        if: always() && runner.os == 'Linux'
+        with:
+          name: captures
+          path: captures/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Simulation-${{ runner.os }}-${{ runner.arch }}
+          path: editor/target/debug/simulation-editor

@@ -20,13 +20,33 @@ pub struct Object {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Shape {
-    Axes { min: Vec3, max: Vec3 },
-    Sphere { radius: f32 },
-    Cube { size: Vec3 },
-    Bracket { size: Vec3 },
-    Plane { size: Vec2, angles: Vec3 },
-    Line { height: f32, width: f32, target: Option<u32> },
-    Spiral { height: f32, radius: f32, target: Option<u32> },
+    Axes {
+        min: Vec3,
+        max: Vec3,
+    },
+    Sphere {
+        radius: f32,
+    },
+    Cube {
+        size: Vec3,
+    },
+    Bracket {
+        size: Vec3,
+    },
+    Plane {
+        size: Vec2,
+        angles: Vec3,
+    },
+    Line {
+        height: f32,
+        width: f32,
+        target: Option<u32>,
+    },
+    Spiral {
+        height: f32,
+        radius: f32,
+        target: Option<u32>,
+    },
 }
 
 impl Shape {
@@ -34,10 +54,23 @@ impl Shape {
         [
             Self::Sphere { radius: 0.5 },
             Self::Cube { size: Vec3::ONE },
-            Self::Plane { size: Vec2::splat(8.0), angles: Vec3::ZERO },
-            Self::Bracket { size: Vec3::new(4.0, 1.0, 1.0) },
-            Self::Line { height: 2.0, width: 2.0, target: None },
-            Self::Spiral { height: 2.0, radius: 0.2, target: None },
+            Self::Plane {
+                size: Vec2::splat(8.0),
+                angles: Vec3::ZERO,
+            },
+            Self::Bracket {
+                size: Vec3::new(4.0, 1.0, 1.0),
+            },
+            Self::Line {
+                height: 2.0,
+                width: 2.0,
+                target: None,
+            },
+            Self::Spiral {
+                height: 2.0,
+                radius: 0.2,
+                target: None,
+            },
         ]
     }
 
@@ -98,7 +131,13 @@ impl Object {
     }
 
     pub fn axes() -> Self {
-        let mut obj = Self::new(0, Shape::Axes { min: Vec3::splat(-5.0), max: Vec3::splat(5.0) });
+        let mut obj = Self::new(
+            0,
+            Shape::Axes {
+                min: Vec3::splat(-5.0),
+                max: Vec3::splat(5.0),
+            },
+        );
         obj.name = "Axes".into();
         obj
     }
@@ -110,7 +149,9 @@ impl Object {
 
 pub fn validate(objects: &[Object]) -> Result<(), String> {
     if objects.is_empty() || !objects[0].is_axes() || objects.len() > MAX_OBJECTS {
-        return Err(format!("Expected axes first, with at most {MAX_OBJECTS} objects"));
+        return Err(format!(
+            "Expected axes first, with at most {MAX_OBJECTS} objects"
+        ));
     }
     let mut ids = HashSet::new();
     let mut spheres = HashSet::new();
@@ -121,10 +162,13 @@ pub fn validate(objects: &[Object]) -> Result<(), String> {
         if o.name.trim().is_empty() || o.name.contains(['|', '\n', '\r']) {
             return Err(format!("Invalid name for object {}", o.id));
         }
-        if o.is_axes() && (i != 0 || o.position != Vec3::ZERO || o.channels.iter().any(Option::is_some)) {
+        if o.is_axes()
+            && (i != 0 || o.position != Vec3::ZERO || o.channels.iter().any(Option::is_some))
+        {
             return Err("Axes must appear once at the origin".into());
         }
-        if !o.shape.valid() || !valid_position(o.position)
+        if !o.shape.valid()
+            || !valid_position(o.position)
             || o.color.iter().any(|v| !(0.0..=1.0).contains(v))
         {
             return Err(format!("Invalid geometry or color for {}", o.name));
@@ -145,9 +189,18 @@ pub fn validate(objects: &[Object]) -> Result<(), String> {
 
 fn parse_object(line: &str) -> Result<Object, String> {
     let v: Vec<_> = line.split('|').map(str::trim).collect();
-    let field = |i: usize| v.get(i).copied().ok_or_else(|| format!("Missing field {}", i + 1));
-    let num = |i: usize| field(i)?.parse::<f32>().map_err(|_| format!("Invalid number in field {}", i + 1));
-    let xyz = |i: usize| -> Result<Vec3, String> { Ok(Vec3::new(num(i)?, num(i+1)?, num(i+2)?)) };
+    let field = |i: usize| {
+        v.get(i)
+            .copied()
+            .ok_or_else(|| format!("Missing field {}", i + 1))
+    };
+    let num = |i: usize| {
+        field(i)?
+            .parse::<f32>()
+            .map_err(|_| format!("Invalid number in field {}", i + 1))
+    };
+    let xyz =
+        |i: usize| -> Result<Vec3, String> { Ok(Vec3::new(num(i)?, num(i + 1)?, num(i + 2)?)) };
     let id = field(2)?.parse().map_err(|_| "Invalid object ID")?;
     let target = || -> Result<Option<u32>, String> {
         match field(11)? {
@@ -156,54 +209,106 @@ fn parse_object(line: &str) -> Result<Object, String> {
         }
     };
     let (shape, len) = match field(1)? {
-        "AXES" => (Shape::Axes { min: Vec3::new(num(6)?,num(8)?,num(10)?), max: Vec3::new(num(7)?,num(9)?,num(11)?) }, 12),
+        "AXES" => (
+            Shape::Axes {
+                min: Vec3::new(num(6)?, num(8)?, num(10)?),
+                max: Vec3::new(num(7)?, num(9)?, num(11)?),
+            },
+            12,
+        ),
         "SPHERE" => (Shape::Sphere { radius: num(9)? }, 10),
         "CUBE" => (Shape::Cube { size: xyz(9)? }, 12),
         "BRACKET" => (Shape::Bracket { size: xyz(9)? }, 12),
-        "PLANE" => (Shape::Plane { size: Vec2::new(num(9)?,num(10)?), angles: xyz(11)? }, 14),
-        "LINE" => (Shape::Line { height: num(9)?, width: num(10)?, target: target()? }, 12),
-        "SPIRAL" => (Shape::Spiral { height: num(9)?, radius: num(10)?, target: target()? }, 12),
+        "PLANE" => (
+            Shape::Plane {
+                size: Vec2::new(num(9)?, num(10)?),
+                angles: xyz(11)?,
+            },
+            14,
+        ),
+        "LINE" => (
+            Shape::Line {
+                height: num(9)?,
+                width: num(10)?,
+                target: target()?,
+            },
+            12,
+        ),
+        "SPIRAL" => (
+            Shape::Spiral {
+                height: num(9)?,
+                radius: num(10)?,
+                target: target()?,
+            },
+            12,
+        ),
         kind => return Err(format!("Unknown shape {kind}")),
     };
-    if v.len()!=len { return Err(format!("Expected {len} fields, got {}", v.len())); }
-    let mut obj = Object::new(id,shape);
+    if v.len() != len {
+        return Err(format!("Expected {len} fields, got {}", v.len()));
+    }
+    let mut obj = Object::new(id, shape);
     obj.name = field(0)?.to_owned();
     obj.color = xyz(3)?.to_array();
-    if !obj.is_axes() { obj.position=xyz(6)?; }
+    if !obj.is_axes() {
+        obj.position = xyz(6)?;
+    }
     Ok(obj)
 }
 
 pub fn parse_model(text: &str) -> Result<Vec<Object>, String> {
-    let mut objects=Vec::new();
-    for (i,line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
-        if line.trim().is_empty() {continue;}
-        if objects.len()>=MAX_OBJECTS {return Err("Too many scene objects".into());}
-        objects.push(parse_object(line).map_err(|e|format!("Model line {}: {e}", i+1))?);
+    let mut objects = Vec::new();
+    for (i, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        if objects.len() >= MAX_OBJECTS {
+            return Err("Too many scene objects".into());
+        }
+        objects.push(parse_object(line).map_err(|e| format!("Model line {}: {e}", i + 1))?);
     }
     validate(&objects)?;
     Ok(objects)
 }
 
 /// The original format cannot represent visibility, animation or camera state.
-pub fn write_model(objects:&[Object]) -> Result<String,String> {
+pub fn write_model(objects: &[Object]) -> Result<String, String> {
     validate(objects)?;
-    let mut out=String::new();
+    let mut out = String::new();
     for o in objects {
-        let [r,g,b]=o.color;
-        write!(out,"{}|{}|{}|{r}|{g}|{b}",o.name.trim(),o.shape.name().to_uppercase(),o.id).unwrap();
+        let [r, g, b] = o.color;
+        write!(
+            out,
+            "{}|{}|{}|{r}|{g}|{b}",
+            o.name.trim(),
+            o.shape.name().to_uppercase(),
+            o.id
+        )
+        .unwrap();
         if !o.is_axes() {
-            let p=o.position;
-            write!(out,"|{}|{}|{}",p.x,p.y,p.z).unwrap();
+            let p = o.position;
+            write!(out, "|{}|{}|{}", p.x, p.y, p.z).unwrap();
         }
         let dest = o.shape.target().map_or(-1, |id| id as i64);
         match o.shape {
-            Shape::Axes {min,max}=>writeln!(out,"|{}|{}|{}|{}|{}|{}",min.x,max.x,min.y,max.y,min.z,max.z),
-            Shape::Sphere{radius}=>writeln!(out,"|{radius}"),
-            Shape::Cube{size}|Shape::Bracket{size}=>writeln!(out,"|{}|{}|{}",size.x,size.y,size.z),
-            Shape::Plane{size,angles}=>writeln!(out,"|{}|{}|{}|{}|{}",size.x,size.y,angles.x,angles.y,angles.z),
-            Shape::Line{height,width,..}=>writeln!(out,"|{height}|{width}|{dest}"),
-            Shape::Spiral{height,radius,..}=>writeln!(out,"|{height}|{radius}|{dest}"),
-        }.unwrap();
+            Shape::Axes { min, max } => writeln!(
+                out,
+                "|{}|{}|{}|{}|{}|{}",
+                min.x, max.x, min.y, max.y, min.z, max.z
+            ),
+            Shape::Sphere { radius } => writeln!(out, "|{radius}"),
+            Shape::Cube { size } | Shape::Bracket { size } => {
+                writeln!(out, "|{}|{}|{}", size.x, size.y, size.z)
+            }
+            Shape::Plane { size, angles } => writeln!(
+                out,
+                "|{}|{}|{}|{}|{}",
+                size.x, size.y, angles.x, angles.y, angles.z
+            ),
+            Shape::Line { height, width, .. } => writeln!(out, "|{height}|{width}|{dest}"),
+            Shape::Spiral { height, radius, .. } => writeln!(out, "|{height}|{radius}|{dest}"),
+        }
+        .unwrap();
     }
     Ok(out)
 }
