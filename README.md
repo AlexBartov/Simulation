@@ -61,6 +61,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory editor/dist
 
 Open [localhost:8000](http://localhost:8000/). The `Simulation-web` artifact contains the same static files. Serve its extracted directory over HTTP or HTTPS. All asset paths are relative, including when hosted below `/Simulation/`.
 
+### Publish on GitHub Pages
+
+In **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. Run the [Editor workflow](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml) on `master` once after enabling Pages. Subsequent pushes to `master` publish the tested web build automatically. Pull requests only build and test.
+
 ## Rendering and shaders
 
 The renderer draws instanced meshes with depth testing and 4× MSAA. The first 16 visible spheres cast analytic soft shadows onto planes. Toggle **Classic Phong** in the Inspector to use camera lighting and the original Phong coefficients on solid objects.
