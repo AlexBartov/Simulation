@@ -6,10 +6,13 @@ use simulation_editor::project::Project;
 
 pub fn controls(ui: &mut Ui, d: &mut Document) {
     let (a, b) = d.p.range();
-    let small=ui.available_width()<800.;
-    let narrow=ui.available_width()<475.;
+    let small = ui.available_width() < 800.;
+    let narrow = ui.available_width() < 475.;
     ui.horizontal(|ui| {
-        if narrow {ui.spacing_mut().item_spacing.x=3.;ui.spacing_mut().button_padding.x=4.;}
+        if narrow {
+            ui.spacing_mut().item_spacing.x = 3.;
+            ui.spacing_mut().button_padding.x = 4.;
+        }
         ui.add_enabled_ui(a < b, |ui| {
             if !narrow && ui.button("|<").on_hover_text("Start").clicked() {
                 d.playing = false;
@@ -58,15 +61,21 @@ pub fn controls(ui: &mut Ui, d: &mut Document) {
             {
                 d.playing = false;
             }
-            if !narrow {ui.monospace(format!("/ {b:.3} s"));}
+            if !narrow {
+                ui.monospace(format!("/ {b:.3} s"));
+            }
             ui.separator();
             if small {
-                ui.menu_button("Speed",|ui|options(ui,d));
-            } else {options(ui,d);}
+                ui.menu_button("Speed", |ui| options(ui, d));
+            } else {
+                options(ui, d);
+            }
         });
-        if !small {ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new("TIMELINE").size(11.).strong().color(MUTED));
-        });}
+        if !small {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(RichText::new("TIMELINE").size(11.).strong().color(MUTED));
+            });
+        }
     });
     let (r, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), 80.), Sense::click_and_drag());
@@ -181,26 +190,25 @@ fn channels(p: &Project, selected: Option<u32>) -> Vec<(&str, &[f64], Color32)> 
     lines
 }
 
-
-fn options(ui:&mut Ui,d:&mut Document){
-            let mut mag = d.p.speed.abs();
-            let mut reverse = d.p.speed < 0.;
-            if ui
-                .add(
-                    DragValue::new(&mut mag)
-                        .speed(0.01)
-                        .range(0.05..=10.)
-                        .fixed_decimals(2)
-                        .suffix("x"),
-                )
-                .changed()
-            {
-                d.p.speed = mag.copysign(d.p.speed);
-            }
-            if ui.checkbox(&mut reverse, "Reverse").changed() {
-                d.p.speed = -d.p.speed;
-            }
-            ui.checkbox(&mut d.p.repeat, "Loop");
-            ui.checkbox(&mut d.p.hold, "Hold")
-                .on_hover_text("Step between samples instead of linear interpolation");
+fn options(ui: &mut Ui, d: &mut Document) {
+    let mut mag = d.p.speed.abs();
+    let mut reverse = d.p.speed < 0.;
+    if ui
+        .add(
+            DragValue::new(&mut mag)
+                .speed(0.01)
+                .range(0.05..=10.)
+                .fixed_decimals(2)
+                .suffix("x"),
+        )
+        .changed()
+    {
+        d.p.speed = mag.copysign(d.p.speed);
+    }
+    if ui.checkbox(&mut reverse, "Reverse").changed() {
+        d.p.speed = -d.p.speed;
+    }
+    ui.checkbox(&mut d.p.repeat, "Loop");
+    ui.checkbox(&mut d.p.hold, "Hold")
+        .on_hover_text("Step between samples instead of linear interpolation");
 }

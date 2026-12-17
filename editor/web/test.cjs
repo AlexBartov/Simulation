@@ -5,7 +5,7 @@ const fs = require('node:fs/promises')
 
 const root = 'http://127.0.0.1:8942/Simulation/'
 async function test(browser, mode, width, height) {
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, colorScheme: mode === 'dark' ? 'dark' : 'light', hasTouch: mode === 'phone' })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', m => {
@@ -14,17 +14,19 @@ async function test(browser, mode, width, height) {
   const capture = async name => page.screenshot({path: 'browser-check/' + mode + '-' + name + '.png'})
   const save = async () => {
     const event = page.waitForEvent('download', {timeout: 10000})
-    await page.mouse.click(332, 24)
+    if (mode === 'dark') await page.keyboard.press('Control+s')
+    else await page.mouse.click(332, 22, {delay: 100})
     const download = await event
     console.log(mode, download.suggestedFilename())
     const file = await fs.readFile(await download.path(), 'utf8')
     return JSON.parse(file)
   }
   try {
-    await page.goto(root + (mode === 'gl' ? '?renderer=gl' : ''))
+    await page.goto(root)
     await page.waitForFunction(() => document.querySelector('main').hidden, null, {timeout: 20000})
     await page.waitForTimeout(1000)
-    await capture('initial')
+    const image = await capture('initial')
+    assert.ok(image.length > 20000, 'Expected a rendered canvas')
     if (width > 800) {
       await page.keyboard.press('Space')
       await page.waitForTimeout(1200)
@@ -54,7 +56,7 @@ async function test(browser, mode, width, height) {
     }
     assert.deepEqual(errors, [])
   } finally {
-    console.log(mode, await page.locator('#status').textContent(), errors)
+    console.log(mode, await page.locator('main').isHidden() ? 'Editor loaded' : await page.locator('#status').textContent(), errors)
     await capture('end')
     await page.close()
   }
@@ -64,10 +66,10 @@ async function main() {
   await fs.mkdir('browser-check', { recursive: true })
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN,
-    args: ['--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', '--use-angle=swiftshader']
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
   })
   try {
-    for (const [mode, width, height] of [['auto', 1280, 820], ['gl', 1280, 820], ['phone', 390, 825]]) {
+    for (const [mode, width, height] of [['light', 1280, 820], ['dark', 1280, 820], ['phone', 390, 825]]) {
       try {
         await test(browser, mode, width, height)
       } catch (e) {

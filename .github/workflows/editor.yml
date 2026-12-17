@@ -60,6 +60,9 @@ jobs:
           path: editor/target/debug/simulation-editor
 
   web:
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -108,3 +111,36 @@ jobs:
           name: browser-check
           path: browser-check/
           if-no-files-found: warn
+      - name: Check GitHub Pages publishing source
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" == true ]] &&
+             [[ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" == workflow ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::To publish, select GitHub Actions under Settings > Pages, then run Editor on master."
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.pages.outputs.enabled == 'true'
+        with:
+          path: editor/dist
+    outputs:
+      publish: ${{ steps.pages.outputs.enabled }}
+
+  deploy:
+    needs: [web, test]
+    if: needs.web.outputs.publish == 'true' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy the tested site
+        id: deploy
+        uses: actions/deploy-pages@v4

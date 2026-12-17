@@ -45,8 +45,8 @@ struct Editor {
 impl Editor {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let ctx = &cc.egui_ctx;
-        ctx.set_visuals(egui::Visuals::dark());
-        ctx.style_mut(|s| {
+        ctx.set_theme(egui::Theme::Dark);
+        ctx.style_mut_of(egui::Theme::Dark, |s| {
             s.spacing.item_spacing = vec2(8., 7.);
             s.spacing.button_padding = vec2(9., 5.);
             s.spacing.interact_size.y = 23.;
@@ -221,7 +221,10 @@ impl Editor {
     fn toolbar(&mut self, ui: &mut egui::Ui, cmd: &mut Option<Action>, compact: bool) {
         let narrow = ui.available_width() < 510.;
         ui.horizontal(|ui| {
-            if narrow {ui.spacing_mut().item_spacing.x=3.;ui.spacing_mut().button_padding.x=5.;}
+            if narrow {
+                ui.spacing_mut().item_spacing.x = 3.;
+                ui.spacing_mut().button_padding.x = 5.;
+            }
             if !compact {
                 ui.label(RichText::new("SIMULATION").size(17.).strong().color(ACCENT));
                 ui.separator();
@@ -263,22 +266,27 @@ impl Editor {
                 }
             }
             if !narrow {
-            ui.separator();
-            if ui
-                .add_enabled(self.doc.can_undo(), Button::new("Undo"))
-                .clicked()
-            {
-                *cmd = Some(Action::Undo);
+                ui.separator();
+                if ui
+                    .add_enabled(self.doc.can_undo(), Button::new("Undo"))
+                    .clicked()
+                {
+                    *cmd = Some(Action::Undo);
+                }
+                if ui
+                    .add_enabled(self.doc.can_redo(), Button::new("Redo"))
+                    .clicked()
+                {
+                    *cmd = Some(Action::Redo);
+                }
             }
-            if ui
-                .add_enabled(self.doc.can_redo(), Button::new("Redo"))
-                .clicked()
-            {
-                *cmd = Some(Action::Redo);
-            }}
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.toggle_value(&mut self.right, "Inspector").clicked() && compact { self.left=false; }
-                if ui.toggle_value(&mut self.left, "Scene").clicked() && compact { self.right=false; }
+                if ui.toggle_value(&mut self.right, "Inspector").clicked() && compact {
+                    self.left = false;
+                }
+                if ui.toggle_value(&mut self.left, "Scene").clicked() && compact {
+                    self.right = false;
+                }
                 if !compact {
                     ui.separator();
                     let title = format!(
@@ -328,9 +336,9 @@ impl eframe::App for Editor {
         self.keys(ctx, &mut cmd);
         let compact = ctx.screen_rect().width() < 920.;
         if self.compact != compact {
-            self.compact=compact;
-            self.left=!compact;
-            self.right=!compact;
+            self.compact = compact;
+            self.left = !compact;
+            self.right = !compact;
         }
         let panel = || {
             Frame::new()

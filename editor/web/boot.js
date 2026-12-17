@@ -41,8 +41,7 @@ async function start() {
       window.alert('Could not read ' + source.name + ' · ' + e)
     }
   }
-  const gl = new URLSearchParams(location.search).get('renderer') === 'gl'
-  await start_editor(canvas, gl)
+  await start_editor(canvas)
   panel.hidden = true
   canvas.focus()
 }

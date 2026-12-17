@@ -1,8 +1,85 @@
 # Simulation
 
-Sample a trajectory at any timestamp with Rust and compare it with a neural network's prediction. The Rust library and CLI use only the standard library. The [original Qt/OpenGL editor](legacy/) is available for 3D playback.
+[![Build and test](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml/badge.svg?branch=master)](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml)
 
-![Reference and predicted heights for a bouncing ball. The largest error occurs at the second bounce, 3.46 seconds after release.](demo/trajectory.svg)
+Build a 3D scene, bind its objects to columns of a CSV recording and play it back. The desktop and WebAssembly versions share a [Rust editor](editor/src/), an egui interface and a wgpu renderer. The original [Qt and OpenGL project](legacy/) is preserved in full.
+
+![Simulation showing the reference and predicted heights at 2.5 seconds, a 3D scene, object inspector and timeline](demo/editor.png)
+
+[Watch the editor in motion](#editor-in-motion) · [Shaders](#rendering-and-shaders) · [ML guide in Russian](ml/README.md)
+
+## Run the editor
+
+Run this from the repository root with a current stable Rust toolchain.
+
+```sh
+cargo run --locked --manifest-path editor/Cargo.toml
+```
+
+The first scene compares the recorded ball height in blue with the model's prediction in orange. Press **Space** to play. Drag along the graph to **3.46 s** to see where the trajectories diverge most. Open **Examples** to switch between the ML comparison, the original bouncing ball and two spring-linked spheres. The spring example uses the original geometry and a generated oscillation.
+
+```sh
+cargo run --locked --manifest-path editor/Cargo.toml -- --springs
+cargo run --locked --manifest-path editor/Cargo.toml -- --ball
+cargo run --locked --manifest-path editor/Cargo.toml -- legacy/examples/models/BouncingBall.model
+```
+
+For prebuilt macOS ARM64, Linux x86-64 and static web builds, open a successful [Editor workflow run](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml) and look under **Artifacts**. Extract the desktop archive and run `chmod +x simulation-editor` before launching it. The macOS executable is a development build without Apple notarization. On Ubuntu with X11, install `libxkbcommon-x11-0` and a Vulkan driver.
+
+## Edit a recording
+
+1. Open a `.model` or `.sim` file, or start with **File → New scene**. Use **+ Add** to create a sphere, cube, plane, bracket, line or spring. Choose a sphere as a line or spring endpoint to follow it during playback.
+2. Click **Import CSV** and choose a file with unique column names and numeric rows. The editor prefers `TIME` or `t` as the clock. Select another nondecreasing column in **Recording** if needed.
+3. Pick an object and bind any of X, Y and Z in **Inspector**. Manual coordinates stay editable. To animate the [original ball](legacy/examples/models/BouncingBall.model), import [this recording](legacy/examples/CSVs/result_ball_k=0.7.csv) and set the sphere's Y channel to `y`.
+4. Save a portable **.sim** project to keep geometry, visibility, camera, playback settings, CSV data and bindings together. **Export geometry** writes a legacy **.model** with the base coordinates. Keep the .sim file for animated scenes.
+
+| Control | Action |
+| --- | --- |
+| Click a mesh or scene row | Select an object |
+| Drag / right drag / scroll | Orbit / pan / zoom |
+| Shift + drag or Move | Translate an object along its unbound coordinates |
+| F | Fit the scene |
+| Space / Left / Right | Play or pause / previous sample / next sample |
+| Home / End | Jump to the start or end |
+| Cmd or Ctrl + Z / Shift + Z | Undo / redo |
+| Cmd or Ctrl + D / Delete | Duplicate / delete |
+| F1 / F2 / F3 on desktop | Comparison / ball / springs |
+
+Turn on **Hold** to keep a sample until the next timestamp. With Hold off, motion is linearly interpolated. **Reverse**, **Loop** and the speed multiplier work in both directions. The graph shows up to three bound channels, prioritizing the selection.
+
+## WebAssembly
+
+The browser opens local files and saves downloads. Imported data stays in the tab. Download a .sim before closing it. The browser uses the WebGL 2 backend of wgpu with the same meshes and WGSL sources as the desktop app. Drag to orbit and pinch to zoom on touchscreens.
+
+```sh
+rustup target add wasm32-unknown-unknown
+version=$(awk '/^name = "wasm-bindgen"$/{getline; print $3}' editor/Cargo.lock | tr -d '"')
+cargo install --locked wasm-bindgen-cli --version "=$version" --bin wasm-bindgen
+bash editor/build-web.sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory editor/dist
+```
+
+Open [localhost:8000](http://localhost:8000/). The `Simulation-web` artifact contains the same static files. Serve its extracted directory over HTTP or HTTPS. All asset paths are relative, including when hosted below `/Simulation/`.
+
+## Rendering and shaders
+
+The renderer draws instanced meshes with depth testing and 4× MSAA. The first 16 visible spheres cast analytic soft shadows onto planes. Toggle **Classic Phong** in the Inspector to use camera lighting and the original Phong coefficients on solid objects.
+
+| Stage | Rust editor | Original OpenGL |
+| --- | --- | --- |
+| Vertex transformation and normals | [vertex.wgsl](editor/shaders/vertex.wgsl) | [cubeVertex.glsl](legacy/src/shaders/cubeVertex.glsl) |
+| Surface color and lighting | [fragment.wgsl](editor/shaders/fragment.wgsl) | [cubeFragment.glsl](legacy/src/shaders/cubeFragment.glsl) |
+
+[scene.wgsl](editor/shaders/scene.wgsl) defines the shared GPU data layout. [render.rs](editor/src/render.rs) embeds all three WGSL files at compile time. Rebuild after editing them.
+
+## Test
+
+```sh
+cargo test --locked
+cargo test --locked --manifest-path editor/Cargo.toml
+```
+
+Tests cover sampling, scene round trips, CSV replacement, linked objects, drag behavior, undo, picking, mesh generation and WGSL validation. CI launches the desktop application on Linux and exercises the browser build under the same URL prefix as the GitHub project site.
 
 ## Try the Rust CLI
 
@@ -17,6 +94,8 @@ y_true = -0.040927400
 y_pred = 0.953431455
 abs_error = 0.994358855
 ```
+
+![Reference and predicted height over time](demo/trajectory.svg)
 
 At the second bounce the model puts the ball almost a metre above the reference. The reference briefly dips below zero because the original solver advances in 10 ms steps and reverses the velocity after crossing the ground.
 
@@ -58,10 +137,12 @@ python3 -m unittest discover -s ml -v
 
 This writes a scene and a CSV to `ml/prediction/`. To retrain and replace the bundled example in `ml/output/`, install `ml/requirements.txt` and run `python3 ml/demo.py`.
 
-## View both trajectories in 3D
+Open **Examples → ML comparison** and import the generated motion.csv to replace the bundled data. Matching bindings are retained. The network runs in Python before playback. The Rust editor and browser both read the predicted values directly from the recording.
 
-1. Open [comparison.model](ml/output/comparison.model) in the [Qt editor](legacy/src/Thesis.pro).
-2. In **Preferences → Scene Settings → Objects Settings**, load [motion.csv](ml/output/motion.csv) and set **Time Values** to `TIME`.
-3. Set **Y values** to `y_true` for **Reference** and `y_pred` for **Prediction**. Leave X and Z unbound. Click **Start Scene**.
+[PyTorch example and training details (Русский)](ml/README.md) · [Original 2016 project](legacy/) · [Original animation](demo/Animation_bouncing_ball.gif)
 
-[ML guide and PyTorch example (Русский)](ml/README.md) · [Original 2016 project](legacy/) · [Original animation](demo/Animation_bouncing_ball.gif)
+## Editor in motion
+
+Recorded from the running Rust editor on Linux. First the two trajectories play side by side, then the scene switches to linked springs.
+
+![Reference and prediction bouncing, then two spheres moving with their springs as the playhead advances](demo/editor.gif)

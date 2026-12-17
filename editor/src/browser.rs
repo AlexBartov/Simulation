@@ -20,13 +20,13 @@ extern "C" {
 }
 
 #[wasm_bindgen]
-pub async fn start_editor(canvas: HtmlCanvasElement, gl: bool) -> Result<(), JsValue> {
+pub async fn start_editor(canvas: HtmlCanvasElement) -> Result<(), JsValue> {
     let runner = WebRunner::new();
     let mut options = eframe::WebOptions::default();
-    if gl {
-        if let WgpuSetup::CreateNew(config) = &mut options.wgpu_options.wgpu_setup {
-            config.instance_descriptor.backends = wgpu::Backends::GL;
-        }
+    // Use wgpu's WebGL 2 backend on the web, including on machines where
+    // navigator.gpu exists but the adapter cannot present frames.
+    if let WgpuSetup::CreateNew(config) = &mut options.wgpu_options.wgpu_setup {
+        config.instance_descriptor.backends = wgpu::Backends::GL;
     }
     runner
         .start(
