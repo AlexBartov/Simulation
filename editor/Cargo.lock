@@ -2551,6 +2551,8 @@ dependencies = [
  "serde",
  "serde_json",
  "simulation",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "wgpu",
 ]
 

@@ -57,3 +57,36 @@ jobs:
         with:
           name: Simulation-${{ runner.os }}-${{ runner.arch }}
           path: editor/target/debug/simulation-editor
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/wasm-bindgen
+            editor/target
+          key: web-${{ hashFiles('editor/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            web-${{ hashFiles('editor/Cargo.lock') }}-
+      - name: Build browser editor
+        run: |
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; print $3}' editor/Cargo.lock | tr -d '"')
+          if ! wasm-bindgen --version 2>/dev/null | grep -Fxq "wasm-bindgen $version"; then
+            cargo install --locked --debug wasm-bindgen-cli --version "=$version" --bin wasm-bindgen &
+            cli=$!
+          fi
+          cargo build --locked --manifest-path editor/Cargo.toml --target wasm32-unknown-unknown --profile web
+          if [[ -n "${cli:-}" ]]; then wait "$cli"; fi
+          bash editor/build-web.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Simulation-web
+          path: editor/dist/
+          if-no-files-found: error

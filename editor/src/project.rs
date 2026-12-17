@@ -467,7 +467,10 @@ impl Example {
         p.fit();
         p.camera.yaw = 0.29;
         p.camera.pitch = 0.22;
-        if self != Self::Springs {
+        if self == Self::Springs {
+            p.camera.distance = 11.;
+            p.camera.pitch = 0.34;
+        } else {
             p.camera.focus.y = 4.5;
             p.camera.distance = 18.0;
         }

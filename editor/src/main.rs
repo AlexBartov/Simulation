@@ -8,6 +8,7 @@ mod viewport;
 use document::{extension, Document};
 use eframe::egui::{self, vec2, Button, Color32, Frame, Key, RichText, Stroke};
 use simulation_editor::project::{Example, Project};
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use viewport::Viewport;
 
@@ -415,3 +416,11 @@ fn main() -> eframe::Result {
         }),
     )
 }
+
+#[cfg(target_arch = "wasm32")]
+fn confirm_discard() -> bool {
+    eframe::web_sys::window().is_some_and(|w|w.confirm_with_message("Discard unsaved changes?").unwrap_or(false))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn main() {}

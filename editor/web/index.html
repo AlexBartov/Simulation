@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1621">
+  <title>Simulation · 3D trajectory editor</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box }
+    html, body, canvas { margin: 0; width: 100%; height: 100%; display: block; overflow: hidden }
+    body { background: #0d1621; color: #d7e5ef; font: 16px/1.5 system-ui,sans-serif }
+    canvas { touch-action: none }
+    main { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(90%,31rem) }
+    h1 { font-size: 15px; letter-spacing: .16em; color: #5ce2c2 }
+    p { overflow-wrap: anywhere }
+    progress { width: 100%; height: 5px; accent-color: #5ce2c2 }
+    a { color: #5ce2c2 }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="Simulation 3D editor"></canvas>
+  <main>
+    <h1>SIMULATION</h1>
+    <p id="status">Loading the 3D editor…</p>
+    <progress></progress>
+    <p id="help" hidden><a href="?renderer=gl">Retry with WebGL 2</a> · <a href="https://github.com/AlexBartov/Simulation">Desktop version</a></p>
+    <noscript>Enable JavaScript and WebAssembly to run the editor.</noscript>
+  </main>
+  <input id="file" type="file" hidden>
+  <script type="module" src="./boot.js"></script>
+</body>
+</html>

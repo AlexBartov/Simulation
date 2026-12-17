@@ -64,8 +64,14 @@ impl World {
         };
         let mut casters = 0;
         let mut plane_y = None;
+        let mut floor_y = 0_f32;
         for obj in project.objects.iter().filter(|o| o.visible) {
             let pos = world.points[&obj.id];
+            floor_y = floor_y.min(match obj.shape {
+                Shape::Bracket {size} | Shape::Cube {size} => pos.y - size.y * 0.5,
+                Shape::Sphere {radius} => pos.y - radius,
+                _ => 0.,
+            });
             let id = Some(obj.id);
             let active = id == selected;
             let color = obj.color;
@@ -162,7 +168,7 @@ impl World {
             }
         }
         if project.grid {
-            let y = plane_y.unwrap_or(0.0) - unit * 0.3;
+            let y = plane_y.unwrap_or(floor_y) - unit * 0.3;
             let center = Vec3::new(cam.focus.x, y, cam.focus.z);
             let span = cam.distance * 5.0;
             let mat = Mat4::from_scale_rotation_translation(

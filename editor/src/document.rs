@@ -1,13 +1,10 @@
 use simulation_editor::{
     project::{Example, Project},
-    scene::{write_model, Shape},
+    scene::Shape,
 };
-use std::{
-    fs,
-    io::{self, Write},
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{path::Path, sync::Arc};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{fs, io::{self,Write}, path::PathBuf};
 
 const HISTORY: usize = 64;
 
@@ -22,6 +19,7 @@ pub struct Document {
     pub selected: Option<u32>,
     pub playing: bool,
     pub name: String,
+#[cfg(not(target_arch = "wasm32"))]
     pub path: Option<PathBuf>,
     saved: Project,
     undo: Vec<Snapshot>,
@@ -63,10 +61,12 @@ fn label(path: &Path) -> String {
         .into_owned()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| format!("{} · {e}", path.display()))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn atomic_write(path: &Path, text: &str) -> io::Result<()> {
     // Stay on the same filesystem as the destination, even for removable drives.
     let tmp = path.with_file_name(format!(".simulation-{}.tmp", std::process::id()));
@@ -96,6 +96,7 @@ impl Document {
                 .map(|o| o.id),
             playing: false,
             name,
+#[cfg(not(target_arch = "wasm32"))]
             path: None,
             saved: p.clone(),
             p,
@@ -109,21 +110,29 @@ impl Document {
         Ok(Self::new(which.open()?, which.title().into()))
     }
 
+#[cfg(not(target_arch = "wasm32"))]
     pub fn open(path: &Path) -> Result<Self, String> {
+        let mut doc=Self::decode(path, &read(path)?)?;
+        if extension(path)=="sim" {doc.path=Some(path.to_owned());}
+        Ok(doc)
+    }
+
+    pub fn decode(path:&Path,text:&str) -> Result<Self,String>{
         match extension(path).as_str() {
-            "sim" => {
-                let mut doc = Self::new(Project::from_json(&read(path)?)?, label(path));
-                doc.path = Some(path.to_owned());
-                Ok(doc)
-            }
-            "model" => Ok(Self::new(Project::from_model(&read(path)?)?, label(path))),
+            "sim" => Ok(Self::new(Project::from_json(text)?,label(path))),
+            "model" => Ok(Self::new(Project::from_model(text)?,label(path))),
             _ => Err("Open a .sim project, .model scene or .csv recording".into()),
         }
     }
 
+#[cfg(not(target_arch = "wasm32"))]
     pub fn import(&mut self, path: &Path) -> Result<String, String> {
+        self.import_text(&read(path)?)
+    }
+
+    pub fn import_text(&mut self,text:&str)->Result<String,String>{
         let before = self.snapshot();
-        let detached = self.p.import_csv(&read(path)?)?;
+        let detached = self.p.import_csv(text)?;
         self.record(before, false);
         self.playing = false;
         Ok(format!(
@@ -132,9 +141,10 @@ impl Document {
         ))
     }
 
+#[cfg(not(target_arch = "wasm32"))]
     pub fn save(&mut self, path: &Path, model: bool) -> Result<String, String> {
         let (expected, text) = if model {
-            ("model", write_model(&self.p.objects)?)
+            ("model", simulation_editor::scene::write_model(&self.p.objects)?)
         } else {
             ("sim", self.p.to_json()?)
         };
@@ -150,6 +160,11 @@ impl Document {
             self.saved = self.p.clone();
             Ok(format!("Saved {}", path.display()))
         }
+    }
+
+    #[cfg(target_arch="wasm32")]
+    pub fn mark_saved(&mut self) {
+        self.saved=self.p.clone();
     }
 
     pub fn dirty(&self) -> bool {
@@ -273,7 +288,7 @@ impl Document {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch="wasm32")))]
 mod tests {
     use super::*;
     #[test]

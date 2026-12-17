@@ -14,7 +14,19 @@ glam = { version = "0.30", features = ["serde"] }
 eframe = { version = "=0.31.1", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
 wgpu = "24"
 bytemuck = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rfd = "0.15"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+wgpu = { version = "24", features = ["webgl"] }
+
+[profile.web]
+inherits = "release"
+opt-level = "s"
+strip = "debuginfo"
 
 [dev-dependencies]
 naga = { version = "24", features = ["wgsl-in"] }

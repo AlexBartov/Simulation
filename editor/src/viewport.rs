@@ -201,7 +201,7 @@ fn annotate(p: &egui::Painter, r: Rect, w: &World, d: &Document) {
         };
         let galley = p.layout_no_wrap(name, FontId::proportional(13.), Color32::WHITE);
         let side = if center.x > r.center().x { 1. } else { -1. };
-        let anchor = center + vec2(side * (radius + 17.), -radius - 17.);
+        let anchor = center + vec2(side * (radius + 17.), -radius - 38.);
         let size = galley.size() + vec2(25., 10.);
         let x = if side > 0. {
             anchor.x

@@ -53,5 +53,9 @@ fn fs_main(in_surface: Surface) -> @location(0) vec4<f32> {
     if (in_surface.style.y > 0.5) {
         rgb = mix(rgb, vec3<f32>(0.39, 0.96, 0.79), 0.065 + 0.52 * rim);
     }
-    return vec4<f32>(rgb, 1.0);
+    // Scene swatches are sRGB. egui composites native textures as linear RGB.
+    let srgb = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let linear = select(pow((srgb + 0.055) / 1.055, vec3<f32>(2.4)),
+                        srgb / 12.92, srgb <= vec3<f32>(0.04045));
+    return vec4<f32>(linear, 1.0);
 }

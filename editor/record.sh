@@ -33,5 +33,6 @@ xdotool key space
 wait "$capture"
 kill -0 "$pid"
 ffmpeg -loglevel error -y -i "$XDG_RUNTIME_DIR/take.mkv" -filter_complex 'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle' -loop 0 captures/editor.gif
-test "$(compare -metric AE captures/editor.png captures/springs.png null: 2>&1 || true)" -gt 1000
+changed=$(compare -metric AE captures/editor.png captures/springs.png null: 2>&1 || true)
+[[ ${changed%% *} -gt 1000 ]]
 du -h captures/*
