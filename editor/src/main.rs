@@ -149,37 +149,41 @@ impl Editor {
     }
 
     fn keys(&mut self, ctx: &egui::Context, cmd: &mut Option<Action>) {
-        if ctx.wants_keyboard_input() {
-            return;
-        }
+        let typing = ctx.wants_keyboard_input();
         ctx.input(|i| {
-            let key = |key| i.key_pressed(key);
-            if i.modifiers.command {
-                if key(Key::O) {
-                    *cmd = Some(Action::Open);
+            // Key down and modifier release can arrive in the same frame.
+            // Read the modifiers at the actual press, including on the web.
+            for event in &i.events {
+                let egui::Event::Key {
+                    key,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                    ..
+                } = event
+                else {
+                    continue;
+                };
+                if !modifiers.command {
+                    continue;
                 }
-                if key(Key::S) {
-                    *cmd = Some(if i.modifiers.shift {
-                        Action::SaveAs
-                    } else {
-                        Action::Save
-                    });
-                }
-                if key(Key::Z) {
-                    *cmd = Some(if i.modifiers.shift {
-                        Action::Redo
-                    } else {
-                        Action::Undo
-                    });
-                }
-                if key(Key::Y) {
-                    *cmd = Some(Action::Redo);
-                }
-                if key(Key::D) {
-                    self.doc.duplicate();
+                match key {
+                    Key::O => *cmd = Some(Action::Open),
+                    Key::S if modifiers.shift => *cmd = Some(Action::SaveAs),
+                    Key::S => *cmd = Some(Action::Save),
+                    _ if typing => continue,
+                    Key::Z if modifiers.shift => *cmd = Some(Action::Redo),
+                    Key::Z => *cmd = Some(Action::Undo),
+                    Key::Y => *cmd = Some(Action::Redo),
+                    Key::D => self.doc.duplicate(),
+                    _ => continue,
                 }
                 return;
             }
+            if typing || i.modifiers.command {
+                return;
+            }
+            let key = |key| i.key_pressed(key);
             if key(Key::Space) {
                 self.doc.toggle_play();
             }
