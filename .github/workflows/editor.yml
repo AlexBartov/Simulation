@@ -1,0 +1,43 @@
+name: Editor
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+      - name: Resolve desktop dependencies
+        run: |
+          if [ ! -f editor/Cargo.lock ]; then
+            cargo generate-lockfile --manifest-path editor/Cargo.toml
+            echo "::group::Initial editor lockfile"
+            cat editor/Cargo.lock
+            echo "::endgroup::"
+          fi
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            editor/target
+          key: editor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('editor/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            editor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('editor/Cargo.lock') }}-
+      - run: cargo test --locked --manifest-path editor/Cargo.toml

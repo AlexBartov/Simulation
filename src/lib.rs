@@ -76,20 +76,44 @@ impl Track {
     /// Clamp outside the recorded interval. At a jump, return the last value
     /// with this timestamp. Just before the jump, use its first value as target.
     pub fn sample(&self, t: f64, mode: Mode) -> Option<f64> {
-        if !t.is_finite() {
+        Sample::at(&self.times, t, mode)?.read(&self.values)
+    }
+}
+
+/// A time lookup that can be reused for all channels on the same clock.
+#[derive(Clone, Copy, Debug)]
+pub struct Sample {
+    left: usize,
+    right: usize,
+    fraction: f64,
+}
+
+impl Sample {
+    /// The caller validates a finite, nondecreasing clock once on import.
+    pub fn at(times: &[f64], t: f64, mode: Mode) -> Option<Self> {
+        if times.is_empty() || !t.is_finite() {
             return None;
         }
-        let hi = self.times.partition_point(|&s| s <= t);
-        if hi == 0 {
-            return Some(self.values[0]);
+        let hi = times.partition_point(|&s| s <= t);
+        let lo = hi.saturating_sub(1);
+        if hi == 0 || hi == times.len() || t == times[lo] || matches!(mode, Mode::Hold) {
+            return Some(Self {
+                left: lo,
+                right: lo,
+                fraction: 0.0,
+            });
         }
-        let lo = hi - 1;
-        let a = self.values[lo];
-        if hi == self.times.len() || t == self.times[lo] || matches!(mode, Mode::Hold) {
-            return Some(a);
-        }
-        let u = (t - self.times[lo]) / (self.times[hi] - self.times[lo]);
-        Some((1.0 - u) * a + u * self.values[hi])
+        Some(Self {
+            left: lo,
+            right: hi,
+            fraction: (t - times[lo]) / (times[hi] - times[lo]),
+        })
+    }
+
+    pub fn read(self, values: &[f64]) -> Option<f64> {
+        let a = *values.get(self.left)?;
+        let b = *values.get(self.right)?;
+        Some((1.0 - self.fraction) * a + self.fraction * b)
     }
 }
 

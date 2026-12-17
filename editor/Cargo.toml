@@ -1,0 +1,23 @@
+[package]
+name = "simulation-editor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Interactive 3D scene editor and trajectory player"
+
+[dependencies]
+simulation = { path = ".." }
+csv = "1.3"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+glam = { version = "0.30", features = ["serde"] }
+eframe = { version = "=0.31.1", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+wgpu = "24"
+bytemuck = { version = "1", features = ["derive"] }
+rfd = "0.15"
+
+[dev-dependencies]
+naga = { version = "24", features = ["wgsl-in"] }
+
+[profile.dev]
+debug = 0
