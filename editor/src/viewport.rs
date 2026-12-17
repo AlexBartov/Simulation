@@ -39,13 +39,14 @@ impl Viewport {
     }
 
     pub fn draw(&mut self, ui: &mut Ui, d: &mut Document) {
-        ui.horizontal(|ui| {
+        let wide=ui.available_width()>=375.;
+        if ui.available_width()>205. {ui.horizontal(|ui| {
             ui.add_space(6.);
             ui.selectable_value(&mut self.move_mode, false, "Orbit");
             ui.selectable_value(&mut self.move_mode, true, "Move");
             ui.separator();
             ui.checkbox(&mut self.labels, "Labels");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if wide {ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(6.);
                 ui.label(
                     RichText::new(if self.classic {
@@ -57,8 +58,8 @@ impl Viewport {
                     .size(11.),
                 );
                 ui.colored_label(ACCENT, "3D");
-            });
-        });
+            });}
+        });}
         let (r, response) = ui.allocate_exact_size(
             ui.available_size().max(vec2(1., 1.)),
             Sense::click_and_drag(),
@@ -79,7 +80,11 @@ impl Viewport {
                 d.selected = w.pick(uv, &self.renderer.meshes);
             }
         }
-        if response.dragged_by(primary) && self.moving {
+        if let Some(touch)=ui.input(|i|i.multi_touch()).filter(|t|r.contains(t.center_pos)){
+            let cam=&mut d.p.camera;
+            cam.distance=(cam.distance / touch.zoom_delta.max(0.01)).clamp(0.05,10_000_000.);
+            cam.pan(touch.translation_delta.x,touch.translation_delta.y,r.height());
+        }else if response.dragged_by(primary) && self.moving {
             if let Some(id) = d.selected {
                 move_object(&mut d.p, id, delta, r.height());
             }
@@ -110,11 +115,11 @@ impl Viewport {
             Rect::from_min_max(pos2(0., 0.), pos2(1., 1.)),
             Color32::WHITE,
         );
-        if self.labels {
+        if self.labels && r.width()>270. {
             annotate(&painter, r, &world, d);
         }
         let at = r.left_bottom() + vec2(12., -12.);
-        let hint = if self.move_mode {
+        let hint = if r.width()<270. {""} else if !wide {"Drag to orbit   /   Pinch to zoom"} else if self.move_mode {
             "Drag to move   /   Right drag to pan   /   F to fit"
         } else {
             "Drag to orbit   /   Shift + drag to move   /   Wheel to zoom"
@@ -126,7 +131,7 @@ impl Viewport {
             FontId::proportional(12.),
             MUTED,
         );
-        compass(&painter, r, d.p.camera);
+        if r.width()>250. {compass(&painter, r, d.p.camera);}
     }
 }
 

@@ -68,8 +68,8 @@ impl World {
         for obj in project.objects.iter().filter(|o| o.visible) {
             let pos = world.points[&obj.id];
             floor_y = floor_y.min(match obj.shape {
-                Shape::Bracket {size} | Shape::Cube {size} => pos.y - size.y * 0.5,
-                Shape::Sphere {radius} => pos.y - radius,
+                Shape::Bracket { size } | Shape::Cube { size } => pos.y - size.y * 0.5,
+                Shape::Sphere { radius } => pos.y - radius,
                 _ => 0.,
             });
             let id = Some(obj.id);

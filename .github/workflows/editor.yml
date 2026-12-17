@@ -3,6 +3,7 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,7 +30,7 @@ jobs:
           path: |
             ~/.cargo/registry
             editor/target
-          key: editor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('editor/Cargo.lock') }}-${{ github.sha }}
+          key: editor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('editor/Cargo.lock') }}-v1
           restore-keys: |
             editor-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('editor/Cargo.lock') }}-
       - run: cargo test --locked --manifest-path editor/Cargo.toml
@@ -72,7 +73,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/bin/wasm-bindgen
             editor/target
-          key: web-${{ hashFiles('editor/Cargo.lock') }}-${{ github.sha }}
+          key: web-${{ hashFiles('editor/Cargo.lock') }}-v1
           restore-keys: |
             web-${{ hashFiles('editor/Cargo.lock') }}-
       - name: Build browser editor
@@ -90,3 +91,20 @@ jobs:
           name: Simulation-web
           path: editor/dist/
           if-no-files-found: error
+      - name: Run the WASM editor in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-save playwright-core@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          mkdir -p "$RUNNER_TEMP/site/Simulation"
+          cp -r editor/dist/. "$RUNNER_TEMP/site/Simulation/"
+          python3 -m http.server 8942 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node editor/web/test.cjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: browser-check
+          path: browser-check/
+          if-no-files-found: warn

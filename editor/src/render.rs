@@ -189,7 +189,7 @@ impl Renderer {
             label: Some("3D viewport"),
         });
         {
-            let [r, g, b] = BACKGROUND.map(|v| ((v as f64 + 0.055)/1.055).powf(2.4));
+            let [r, g, b] = BACKGROUND.map(|v| ((v as f64 + 0.055) / 1.055).powf(2.4));
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("Scene"),
                 color_attachments: &[Some(RenderPassColorAttachment {
