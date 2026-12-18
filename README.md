@@ -6,7 +6,7 @@
 
 Build a 3D scene, bind its objects to columns of a CSV recording and play it back. The desktop and WebAssembly versions share a [Rust editor](editor/src/), an egui interface and a wgpu renderer. The original [Qt and OpenGL project](legacy/) is preserved in full.
 
-![Simulation showing the reference and predicted heights at 2.5 seconds, a 3D scene, object inspector and timeline](demo/editor.png)
+[![Open the ML trajectory comparison at the start of the recording](demo/editor.png)](https://alexbartov.github.io/Simulation/)
 
 [Watch the editor in motion](#editor-in-motion) · [Shaders](#rendering-and-shaders) · [ML guide in Russian](ml/README.md)
 
