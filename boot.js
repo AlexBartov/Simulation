@@ -2,6 +2,7 @@ const status = document.getElementById('status')
 const panel = document.querySelector('main')
 const file = document.getElementById('file')
 const canvas = document.getElementById('scene')
+const version = new URL(import.meta.url).search
 
 function failed(error) {
   console.error(error)
@@ -18,7 +19,7 @@ function failed(error) {
   const recording = document.getElementById('recording')
   const toggle = document.getElementById('toggle')
   function show(playing) {
-    recording.src = playing ? './editor.gif' : './editor.png'
+    recording.src = (playing ? './editor.gif' : './editor.png') + version
     toggle.textContent = playing ? 'Stop recording' : 'Play recording'
     toggle.onclick = () => show(!playing)
   }
@@ -42,9 +43,27 @@ window.simulationSave = (name, text) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
 
+// Some Chromium views report CSS dimensions in devicePixelContentBoxSize.
+// eframe divides the backing size by DPR for both layout and hit testing.
+// Correct only mismatches after the runner has sized its canvas.
+function syncCanvas(repaint) {
+  const sync = () => {
+    const rect = canvas.getBoundingClientRect()
+    const w = Math.round(rect.width * window.devicePixelRatio)
+    const h = Math.round(rect.height * window.devicePixelRatio)
+    if (!w || !h) return
+    if (Math.abs(canvas.width - w) <= 1 && Math.abs(canvas.height - h) <= 1) return
+    canvas.width = w
+    canvas.height = h
+    repaint()
+  }
+  const observer = new MutationObserver(sync)
+  observer.observe(canvas, {attributes: true, attributeFilter: ['width', 'height']})
+  sync()
+}
+
 async function start() {
-  const version = new URL(import.meta.url).search
-  const {default: init, start_editor, open_file} = await import('./simulation.js' + version)
+  const {default: init, start_editor, open_file, request_repaint} = await import('./simulation.js' + version)
   await init({module_or_path: new URL('./simulation_bg.wasm' + version, import.meta.url)})
   file.onchange = async () => {
     const source = file.files[0]
@@ -57,6 +76,7 @@ async function start() {
     }
   }
   await start_editor(canvas)
+  syncCanvas(request_repaint)
   panel.hidden = true
   canvas.focus()
 }
