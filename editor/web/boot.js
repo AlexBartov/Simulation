@@ -5,10 +5,24 @@ const canvas = document.getElementById('scene')
 
 function failed(error) {
   console.error(error)
+  const noGL = /webgl ?2|getcontext|wgpu surface/i.test(String(error))
+  status.textContent = noGL
+    ? 'WebGL 2 is unavailable here. Watch the recording below or enable WebGL 2 and retry the interactive editor.'
+    : 'The interactive editor could not start. Watch the recording below or retry the editor.'
+  canvas.remove()
   panel.hidden = false
-  status.textContent = 'Could not load the editor. ' + (error?.message || String(error))
+  panel.classList.add('preview')
   document.querySelector('progress').hidden = true
-  document.getElementById('help').hidden = false
+  for (const id of ['help', 'title', 'mode']) document.getElementById(id).hidden = false
+
+  const recording = document.getElementById('recording')
+  const toggle = document.getElementById('toggle')
+  function show(playing) {
+    recording.src = playing ? './editor.gif' : './editor.png'
+    toggle.textContent = playing ? 'Stop recording' : 'Play recording'
+    toggle.onclick = () => show(!playing)
+  }
+  show(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 }
 
 window.simulationPick = csv => {

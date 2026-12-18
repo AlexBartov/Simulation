@@ -161,13 +161,13 @@ jobs:
           repo="repos/$GITHUB_REPOSITORY"
           test "$(cat dist/revision.txt)" = "$GITHUB_SHA"
           test "$(gh api "$repo/git/ref/heads/master" --jq .object.sha)" = "$GITHUB_SHA"
-          for file in index.html boot.js simulation.js simulation_bg.wasm revision.txt; do
+          for file in index.html boot.js simulation.js simulation_bg.wasm editor.gif editor.png revision.txt; do
             test -s "dist/$file"
             install -m 0644 "dist/$file" "site/$file"
           done
           cd site
           touch .nojekyll
-          git add -- .nojekyll index.html boot.js simulation.js simulation_bg.wasm revision.txt
+          git add -- .nojekyll index.html boot.js simulation.js simulation_bg.wasm editor.gif editor.png revision.txt
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -184,7 +184,9 @@ jobs:
           for attempt in {1..36}; do
             revision=$(curl -fsSL --max-time 10 "${SITE%/}/revision.txt?ref=$GITHUB_SHA" 2>/dev/null || true)
             if [[ "$revision" == "$GITHUB_SHA" ]]; then
-              curl -fsSL --retry 3 "${SITE%/}/simulation_bg.wasm?ref=$GITHUB_SHA" | cmp dist/simulation_bg.wasm -
+              for file in index.html boot.js simulation.js simulation_bg.wasm; do
+                curl -fsSL --retry 3 "${SITE%/}/$file?ref=$GITHUB_SHA" | cmp "dist/$file" -
+              done
               echo "Published $GITHUB_SHA to $SITE"
               exit 0
             fi
@@ -207,3 +209,32 @@ jobs:
       - name: Deploy the tested site
         id: deploy
         uses: actions/deploy-pages@v4
+
+  verify-live:
+    needs: [web, publish-branch, deploy]
+    if: >-
+      always() && !cancelled() &&
+      (needs.publish-branch.result == 'success' || needs.deploy.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Play a scene and test file round trips on the public URL
+        env:
+          EDITOR_URL: ${{ needs.web.outputs.url }}
+        run: |
+          test -n "$EDITOR_URL"
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-save playwright-core@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          node editor/web/test.cjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: live-browser-check
+          path: browser-check/
+          if-no-files-found: warn

@@ -51,7 +51,7 @@ Turn on **Hold** to keep a sample until the next timestamp. With Hold off, motio
 
 ## WebAssembly
 
-The browser opens local files and saves downloads. Imported data stays in the tab. Download a .sim before closing it. The browser uses the WebGL 2 backend of wgpu with the same meshes and WGSL sources as the desktop app. Drag to orbit and pinch to zoom on touchscreens.
+The browser opens local files and saves downloads. Imported data stays in the tab. Download a .sim before closing it. The browser uses the WebGL 2 backend of wgpu with the same meshes and WGSL sources as the desktop app. Drag to orbit and pinch to zoom on touchscreens. If WebGL 2 is unavailable, the page offers a recorded demo and a link to the desktop editor.
 
 ```sh
 rustup target add wasm32-unknown-unknown

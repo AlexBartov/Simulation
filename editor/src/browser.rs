@@ -27,6 +27,16 @@ pub async fn start_editor(canvas: HtmlCanvasElement) -> Result<(), JsValue> {
     // navigator.gpu exists but the adapter cannot present frames.
     if let WgpuSetup::CreateNew(config) = &mut options.wgpu_options.wgpu_setup {
         config.instance_descriptor.backends = wgpu::Backends::GL;
+        let defaults = config.device_descriptor.clone();
+        config.device_descriptor = std::sync::Arc::new(move |adapter| {
+            let mut device = defaults(adapter);
+            // Both the scene and egui use a single color target per pass.
+            // WebGL devices can expose fewer than wgpu's default eight.
+            device.required_limits.max_color_attachments = 1;
+            device.required_limits.max_texture_dimension_2d =
+                adapter.limits().max_texture_dimension_2d.min(8192);
+            device
+        });
     }
     runner
         .start(

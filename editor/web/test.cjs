@@ -3,7 +3,7 @@ const { chromium } = require('playwright-core')
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 
-const root = 'http://127.0.0.1:8942/Simulation/'
+const root = process.env.EDITOR_URL || 'http://127.0.0.1:8942/Simulation/'
 async function test(browser, mode, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme: mode === 'dark' ? 'dark' : 'light', hasTouch: mode === 'phone' })
   const errors = []
@@ -23,7 +23,8 @@ async function test(browser, mode, width, height) {
   }
   try {
     await page.goto(root)
-    await page.waitForFunction(() => document.querySelector('main').hidden, null, {timeout: 20000})
+    await page.waitForFunction(() => document.querySelector('progress').offsetWidth === 0, null, {timeout: 30000})
+    assert.ok(await page.locator('main').isHidden(), await page.locator('#status').textContent())
     await page.waitForTimeout(1000)
     const image = await capture('initial')
     assert.ok(image.length > 20000, 'Expected a rendered canvas')
@@ -62,8 +63,29 @@ async function test(browser, mode, width, height) {
   }
 }
 
+async function checkRecording() {
+  const browser = await chromium.launch({executablePath: process.env.CHROME_BIN, args: ['--disable-webgl']})
+  try {
+    const page = await browser.newPage({reducedMotion: 'reduce', viewport: {width: 390, height: 825}})
+    await page.goto(root)
+    const preview = page.locator('#recording')
+    await preview.waitFor({state: 'visible', timeout: 30000})
+    await preview.evaluate(image => image.decode())
+    assert.equal(await preview.getAttribute('src'), './editor.png')
+    await page.getByRole('button', {name: 'Play recording'}).click()
+    await preview.evaluate(image => image.decode())
+    assert.equal(await preview.getAttribute('src'), './editor.gif')
+    await page.getByRole('button', {name: 'Stop recording'}).click()
+    assert.equal(await preview.getAttribute('src'), './editor.png')
+    console.log('Recording available without WebGL')
+  } finally {
+    await browser.close()
+  }
+}
+
 async function main() {
   await fs.mkdir('browser-check', { recursive: true })
+  console.log('Opening', root)
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_BIN,
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
@@ -80,6 +102,7 @@ async function main() {
   } finally {
     await browser.close()
   }
+  await checkRecording()
 }
 
 main().catch(e => { console.error(e); process.exitCode = 1 })
