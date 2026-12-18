@@ -99,6 +99,13 @@ async function test(browser, mode, width, height) {
     assert.equal(modules.get('simulation_bg.wasm'), version)
     await page.waitForTimeout(1000)
     const image = await capture('initial')
+    const size = await page.locator('#scene').evaluate(canvas => {
+      const rect = canvas.getBoundingClientRect()
+      return [canvas.width, canvas.height, rect.width * devicePixelRatio, rect.height * devicePixelRatio]
+    })
+    console.log(mode, 'Backing size and expected size', size)
+    assert.ok(Math.abs(size[0] - size[2]) <= 1 && Math.abs(size[1] - size[3]) <= 1,
+      'Canvas pixels must match the logical viewport and touch coordinates')
     assert.ok(image.length > 20000, 'Expected a rendered canvas')
     await checkPlayback(page, mode)
     if (width > 800) {

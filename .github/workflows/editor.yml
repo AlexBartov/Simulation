@@ -43,7 +43,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth libxkbcommon-x11-0 xdotool imagemagick mesa-vulkan-drivers ffmpeg
-          xvfb-run -a -s '-screen 0 1440x960x24' bash editor/record.sh
+          xvfb-run -a -s '-noreset -screen 0 1440x960x24' bash editor/record.sh
       - uses: actions/upload-artifact@v6
         if: always() && runner.os == 'Linux'
         with:

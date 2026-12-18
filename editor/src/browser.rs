@@ -55,6 +55,11 @@ pub async fn start_editor(canvas: HtmlCanvasElement) -> Result<(), JsValue> {
 #[wasm_bindgen]
 pub fn open_file(name: String, text: String) {
     INBOX.with(|slot| slot.replace(Some((name, text))));
+    request_repaint();
+}
+
+#[wasm_bindgen]
+pub fn request_repaint() {
     CONTEXT.with(|ctx| {
         if let Some(c) = ctx.borrow().as_ref() {
             c.request_repaint();
