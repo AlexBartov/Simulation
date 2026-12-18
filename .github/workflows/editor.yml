@@ -136,12 +136,14 @@ jobs:
       mode: ${{ steps.pages.outputs.mode }}
       url: ${{ steps.pages.outputs.url }}
 
-  publish-branch:
+  deploy:
+    name: Deploy from gh-pages
     needs: [web, test]
     if: needs.web.outputs.mode == 'branch' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
+      actions: read
       contents: write
       pages: write
     steps:
@@ -174,7 +176,18 @@ jobs:
             git commit -m "Publish editor from $GITHUB_SHA"
             git push origin HEAD:gh-pages
           fi
-          # Push events from GITHUB_TOKEN do not reliably trigger a Pages build.
+          # A branch push can already have queued a build. Request one only
+          # if GitHub has not scheduled a deployment for this exact revision.
+          revision=$(git rev-parse HEAD)
+          for attempt in 1 2 3; do
+            sleep 4
+            count=$(gh api "$repo/actions/runs?branch=gh-pages&head_sha=$revision&event=dynamic&per_page=5" \
+              --jq '[.workflow_runs[] | select(.conclusion == null or .conclusion == "success")] | length')
+            if (( count > 0 )); then
+              echo "Pages already picked up $revision"
+              exit 0
+            fi
+          done
           gh api --method POST "$repo/pages/builds" --jq .status
       - name: Verify the public revision and WebAssembly module
         env:
@@ -195,7 +208,8 @@ jobs:
           echo "::error::Pages did not serve $GITHUB_SHA within three minutes"
           exit 1
 
-  deploy:
+  deploy-artifact:
+    name: Alternate source (Pages artifact)
     needs: [web, test]
     if: needs.web.outputs.mode == 'workflow' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -211,10 +225,10 @@ jobs:
         uses: actions/deploy-pages@v4
 
   verify-live:
-    needs: [web, publish-branch, deploy]
+    needs: [web, deploy, deploy-artifact]
     if: >-
       always() && !cancelled() &&
-      (needs.publish-branch.result == 'success' || needs.deploy.result == 'success')
+      (needs.deploy.result == 'success' || needs.deploy-artifact.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
