@@ -298,7 +298,7 @@ mod tests {
     use crate::{mesh::meshes, project::Example};
     #[test]
     fn trails_follow_the_recording_in_both_directions() {
-        let mut p = Example::TwoBalls.open().unwrap();
+        let mut p = Example::Comparison.open().unwrap();
         p.time = 1.0;
         for speed in [1.0, -1.0] {
             p.speed = speed;

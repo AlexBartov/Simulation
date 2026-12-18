@@ -1,5 +1,4 @@
 //! Document, playback and geometry shared by the desktop UI and its tests.
-mod bounce;
 pub mod mesh;
 pub mod project;
 pub mod render;
@@ -51,6 +50,21 @@ mod tests {
         p.remove(5);
         assert!(p.objects.iter().all(|obj| obj.shape.target() != Some(5)));
         p.validate().unwrap();
+    }
+
+    #[test]
+    fn playback_uses_every_reference_and_prediction_sample() {
+        let mut p = Example::Comparison.open().unwrap();
+        let original = Table::from_csv(ML_CSV).unwrap();
+        assert_eq!(p.time, 0.0);
+        for (i, &t) in original.values("TIME").unwrap().iter().enumerate() {
+            p.advance(t - p.time);
+            let positions = p.positions();
+            for (id, name) in [(1, "y_true"), (2, "y_pred")] {
+                let expected = original.values(name).unwrap()[i] as f32;
+                assert!((positions[&id].y - expected).abs() < 1e-6);
+            }
+        }
     }
 
     #[test]

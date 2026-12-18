@@ -2,6 +2,7 @@ const status = document.getElementById('status')
 const panel = document.querySelector('main')
 const file = document.getElementById('file')
 const canvas = document.getElementById('scene')
+const version = new URL(import.meta.url).search
 
 function failed(error) {
   console.error(error)
@@ -18,7 +19,7 @@ function failed(error) {
   const recording = document.getElementById('recording')
   const toggle = document.getElementById('toggle')
   function show(playing) {
-    recording.src = playing ? './editor.gif' : './editor.png'
+    recording.src = (playing ? './editor.gif' : './editor.png') + version
     toggle.textContent = playing ? 'Stop recording' : 'Play recording'
     toggle.onclick = () => show(!playing)
   }
@@ -43,7 +44,6 @@ window.simulationSave = (name, text) => {
 }
 
 async function start() {
-  const version = new URL(import.meta.url).search
   const {default: init, start_editor, open_file} = await import('./simulation.js' + version)
   await init({module_or_path: new URL('./simulation_bg.wasm' + version, import.meta.url)})
   file.onchange = async () => {

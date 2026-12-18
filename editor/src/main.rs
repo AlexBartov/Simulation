@@ -64,7 +64,7 @@ impl Editor {
             s.visuals.selection.stroke = Stroke::new(1_f32, ACCENT);
         });
         Self {
-            doc: Document::example(Example::TwoBalls).expect("bundled example"),
+            doc: Document::example(Example::Comparison).expect("bundled example"),
             view: Viewport::new(cc),
             last: None,
             message: None,
@@ -219,9 +219,6 @@ impl Editor {
             if key(Key::F3) {
                 *cmd = Some(Action::Example(Example::Springs));
             }
-            if key(Key::F4) {
-                *cmd = Some(Action::Example(Example::TwoBalls));
-            }
         });
     }
 
@@ -254,13 +251,11 @@ impl Editor {
                 }
             });
             ui.menu_button("Examples", |ui| {
-                for (n, e) in [
-                    (1, Example::Comparison),
-                    (2, Example::Ball),
-                    (3, Example::Springs),
-                    (4, Example::TwoBalls),
-                ] {
-                    if ui.button(format!("F{n}     {}", e.title())).clicked() {
+                for (n, e) in [Example::Comparison, Example::Ball, Example::Springs]
+                    .into_iter()
+                    .enumerate()
+                {
+                    if ui.button(format!("F{}     {}", n + 1, e.title())).clicked() {
                         *cmd = Some(Action::Example(e));
                         ui.close_menu();
                     }

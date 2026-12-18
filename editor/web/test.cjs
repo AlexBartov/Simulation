@@ -63,7 +63,12 @@ async function checkPlayback(page, mode) {
 }
 
 async function test(browser, mode, width, height) {
-  const page = await browser.newPage({ viewport: { width, height }, colorScheme: mode === 'dark' ? 'dark' : 'light', hasTouch: mode === 'phone' })
+  const page = await browser.newPage({
+    viewport: { width, height },
+    colorScheme: mode === 'dark' ? 'dark' : 'light',
+    hasTouch: mode === 'phone',
+    deviceScaleFactor: mode === 'phone' ? 3 : 1,
+  })
   const errors = []
   const modules = new Map()
   page.on('request', request => {
@@ -100,7 +105,14 @@ async function test(browser, mode, width, height) {
       const playing = await save()
       assert.equal(playing.objects.length, 4)
       assert.ok(playing.time > 0, 'Play must advance the simulated clock')
-      assert.deepEqual(playing.table.names, ['TIME', 'blue_y', 'orange_y'])
+      const csv = await fs.readFile(__dirname + '/../../ml/output/motion.csv', 'utf8')
+      const [header, ...samples] = csv.trim().split(/\r?\n/)
+      assert.deepEqual(playing.table.names, header.split(','))
+      assert.equal(playing.table.columns[0].length, samples.length)
+      for (const [i, row] of samples.entries()) {
+        assert.deepEqual(playing.table.columns.map(col => col[i]), row.split(',').map(Number))
+      }
+      console.log(mode, 'Verified ML samples:', samples.length)
       await page.keyboard.press('F1')
       await page.waitForTimeout(500)
       const ml = await save()
@@ -141,12 +153,14 @@ async function checkRecording() {
     const preview = page.locator('#recording')
     await preview.waitFor({state: 'visible', timeout: 30000})
     await preview.evaluate(image => image.decode())
-    assert.equal(await preview.getAttribute('src'), './editor.png')
+    const version = await page.locator('script[type="module"]').evaluate(el => new URL(el.src).search)
+    assert.ok(version)
+    assert.equal(await preview.getAttribute('src'), './editor.png' + version)
     await page.getByRole('button', {name: 'Play recording'}).click()
     await preview.evaluate(image => image.decode())
-    assert.equal(await preview.getAttribute('src'), './editor.gif')
+    assert.equal(await preview.getAttribute('src'), './editor.gif' + version)
     await page.getByRole('button', {name: 'Stop recording'}).click()
-    assert.equal(await preview.getAttribute('src'), './editor.png')
+    assert.equal(await preview.getAttribute('src'), './editor.png' + version)
     console.log('Recording available without WebGL')
   } finally {
     await browser.close()

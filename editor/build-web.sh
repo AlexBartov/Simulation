@@ -8,6 +8,6 @@ cp web/boot.js ../demo/editor.{gif,png} dist/
 wasm-bindgen --target web --out-dir dist --out-name simulation --no-typescript \
   target/wasm32-unknown-unknown/web/simulation-editor.wasm
 
-# Give the loader, generated bindings and WASM a shared browser cache key.
-version=$(cat dist/boot.js dist/simulation.js dist/simulation_bg.wasm | cksum | awk '{print $1}')
+# Give the loader, bindings, WASM and recorded fallback a shared cache key.
+version=$(cat dist/boot.js dist/simulation.js dist/simulation_bg.wasm dist/editor.{gif,png} | cksum | awk '{print $1}')
 sed "s|\./boot\.js|./boot.js?v=$version|" web/index.html > dist/index.html

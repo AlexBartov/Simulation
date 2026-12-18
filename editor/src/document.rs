@@ -305,7 +305,7 @@ mod tests {
     use super::*;
     #[test]
     fn replay_from_the_floor_and_reverse_from_release() {
-        let mut d = Document::example(Example::TwoBalls).unwrap();
+        let mut d = Document::example(Example::Comparison).unwrap();
         assert!(!d.at_end());
         d.toggle_play();
         assert!(d.playing);
