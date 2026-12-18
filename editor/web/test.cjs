@@ -4,6 +4,63 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 
 const root = process.env.EDITOR_URL || 'http://127.0.0.1:8942/Simulation/'
+
+// Inspect the composited 3D view, not just the playhead or the saved time.
+// The blue and orange meshes occupy opposite halves of the default scene.
+async function ballRows(page, mode, frame) {
+  const {width, height} = page.viewportSize()
+  const center = width / 2 - (mode === 'phone' ? 0 : 20)
+  const clip = {x: center - 120, y: 90, width: 240, height: height - 225}
+  const png = await page.screenshot({clip, scale: 'css', path: `browser-check/${mode}-ball-${frame}.png`})
+  return page.evaluate(async data => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + data
+    await image.decode()
+    const {width, height} = image
+    const ctx = new OffscreenCanvas(width, height).getContext('2d')
+    ctx.drawImage(image, 0, 0)
+    const pixels = ctx.getImageData(0, 0, width, height).data
+    const rows = [[], []]
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x)
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2]
+        if (x < width / 2 && g > 65 && b > 1.12 * g && b > 2 * r) rows[0].push(y)
+        if (x >= width / 2 && r > 90 && r > 1.35 * g && g > 1.6 * b) rows[1].push(y)
+      }
+    }
+    // Taking the median suppresses thin leader lines and axis arrows.
+    return rows.map(ys => ys.length > 200 ? ys[Math.floor(ys.length / 2)] : null)
+  }, png.toString('base64'))
+}
+
+async function checkPlayback(page, mode) {
+  const y = page.viewportSize().height - 110
+  const toggle = () => {
+    if (mode === 'phone') return page.touchscreen.tap(63, y)
+    if (mode === 'light') return page.mouse.click(115, y, {delay: 80})
+    return page.keyboard.press('Space')
+  }
+  const frames = [await ballRows(page, mode, 0)]
+  await toggle()
+  for (let i = 1; i <= 5; i++) {
+    await page.waitForTimeout(260)
+    frames.push(await ballRows(page, mode, i))
+  }
+  await toggle()
+  await page.waitForTimeout(400)
+  console.log(mode, 'Rendered ball rows', JSON.stringify(frames))
+  for (let i = 0; i < 2; i++) {
+    const ys = frames.map(row => row[i])
+    assert.ok(ys.every(Number.isFinite), 'Both balls must be visible')
+    assert.ok(new Set(ys).size >= 3 && Math.max(...ys) - Math.min(...ys) > 60,
+      'Play must visibly move ball ' + i)
+  }
+  const paused = await ballRows(page, mode, 'paused')
+  await page.waitForTimeout(350)
+  assert.deepEqual(await ballRows(page, mode, 'still'), paused, 'Pause must stop both balls')
+}
+
 async function test(browser, mode, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme: mode === 'dark' ? 'dark' : 'light', hasTouch: mode === 'phone' })
   const errors = []
@@ -37,14 +94,11 @@ async function test(browser, mode, width, height) {
     await page.waitForTimeout(1000)
     const image = await capture('initial')
     assert.ok(image.length > 20000, 'Expected a rendered canvas')
+    await checkPlayback(page, mode)
     if (width > 800) {
-      await page.keyboard.press('Space')
-      await page.waitForTimeout(1200)
-      await page.keyboard.press('Space')
-      await page.waitForTimeout(400)
       const playing = await save()
       assert.equal(playing.objects.length, 4)
-      assert.ok(playing.time > 2.5, 'Play must advance the simulated clock')
+      assert.ok(playing.time > 0, 'Play must advance the simulated clock')
       await page.keyboard.press('F3')
       await page.waitForTimeout(800)
       await capture('springs')
