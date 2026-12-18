@@ -415,9 +415,14 @@ pub const SPRINGS: &str = include_str!("../../legacy/examples/models/2SpringBodi
 pub const BALL_CSV: &str = include_str!("../../legacy/examples/CSVs/result_ball_k=0.7.csv");
 pub const ML: &str = include_str!("../../ml/output/comparison.model");
 pub const ML_CSV: &str = include_str!("../../ml/output/motion.csv");
+const TWO_BALLS: &str = "Axes|AXES|0|0.28|0.36|0.44|-6|6|-1|11|-4|4
+e=0.60|SPHERE|1|0.12|0.78|1|-1.6|10|0|0.45
+e=0.75|SPHERE|2|1|0.48|0.11|1.6|10|0|0.45
+Ground|PLANE|3|0.43|0.48|0.53|0|-0.45|0|13|7|0|0|0";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Example {
+    TwoBalls,
     Comparison,
     Ball,
     Springs,
@@ -426,6 +431,7 @@ pub enum Example {
 impl Example {
     pub fn title(self) -> &'static str {
         match self {
+            Self::TwoBalls => "Two bouncing balls",
             Self::Comparison => "ML comparison",
             Self::Ball => "Bouncing ball",
             Self::Springs => "Two springs",
@@ -434,12 +440,21 @@ impl Example {
 
     pub fn open(self) -> Result<Project, String> {
         let mut p = match self {
+            Self::TwoBalls => {
+                let mut p = Project::from_model(TWO_BALLS)?;
+                p.table = Some(Arc::new(Table {
+                    names: vec!["TIME".into(), "blue_y".into(), "orange_y".into()],
+                    columns: crate::bounce::recording(),
+                }));
+                p.objects[1].channels[1] = Some("blue_y".into());
+                p.objects[2].channels[1] = Some("orange_y".into());
+                p
+            }
             Self::Comparison => {
                 let mut p = Project::from_model(ML)?;
                 p.import_csv(ML_CSV)?;
                 p.objects[1].channels[1] = Some("y_true".into());
                 p.objects[2].channels[1] = Some("y_pred".into());
-                p.time = 2.5;
                 p
             }
             Self::Ball => {
@@ -470,6 +485,12 @@ impl Example {
         if self == Self::Springs {
             p.camera.distance = 11.;
             p.camera.pitch = 0.34;
+        } else if matches!(self, Self::Comparison | Self::TwoBalls) {
+            // Leave room for both labels at release and the ground at impact.
+            p.camera.focus.y = 4.95;
+            p.camera.distance = 18.8;
+            p.camera.yaw = 0.2;
+            p.camera.pitch = 0.25;
         } else {
             p.camera.focus.y = 4.5;
             p.camera.distance = 18.0;

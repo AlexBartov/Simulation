@@ -18,6 +18,7 @@ pub struct Viewport {
     pub renderer: Renderer,
     pub classic: bool,
     pub labels: bool,
+    trails: bool,
     pub move_mode: bool,
     moving: bool,
 }
@@ -33,13 +34,14 @@ impl Viewport {
             ),
             classic: false,
             labels: true,
+            trails: true,
             move_mode: false,
             moving: false,
         }
     }
 
     pub fn draw(&mut self, ui: &mut Ui, d: &mut Document) {
-        let wide = ui.available_width() >= 375.;
+        let wide = ui.available_width() >= 465.;
         if ui.available_width() > 205. {
             ui.horizontal(|ui| {
                 ui.add_space(6.);
@@ -47,6 +49,10 @@ impl Viewport {
                 ui.selectable_value(&mut self.move_mode, true, "Move");
                 ui.separator();
                 ui.checkbox(&mut self.labels, "Labels");
+                if ui.available_width() > 80. {
+                    ui.checkbox(&mut self.trails, "Trails")
+                        .on_hover_text("Show the last 0.16 s of motion during playback");
+                }
                 if wide {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_space(6.);
@@ -115,10 +121,15 @@ impl Viewport {
             let cam = &mut d.p.camera;
             cam.distance = (cam.distance * (-dy * 0.003).exp()).clamp(0.05, 10_000_000.);
         }
-        let world = World::new(&d.p, size, d.selected, self.classic);
-        let texture = self
-            .renderer
-            .draw(&world, r.size() * ui.ctx().pixels_per_point());
+        let mut world = World::new(&d.p, size, d.selected, self.classic);
+        if self.trails && d.playing {
+            world.trails(&d.p);
+        }
+        let pixel_ratio = ui.ctx().pixels_per_point();
+        // Only cap the multisampled 3D target. Keep the UI at native DPI.
+        #[cfg(target_arch = "wasm32")]
+        let pixel_ratio = pixel_ratio.min(1.5);
+        let texture = self.renderer.draw(&world, r.size() * pixel_ratio);
         let painter = ui.painter_at(r);
         painter.image(
             texture,
@@ -132,7 +143,7 @@ impl Viewport {
         let at = r.left_bottom() + vec2(12., -12.);
         let hint = if r.width() < 270. {
             ""
-        } else if !wide {
+        } else if r.width() < 510. {
             "Drag to orbit   /   Pinch to zoom"
         } else if self.move_mode {
             "Drag to move   /   Right drag to pan   /   F to fit"
@@ -146,7 +157,7 @@ impl Viewport {
             FontId::proportional(12.),
             MUTED,
         );
-        if r.width() > 250. {
+        if r.width() > 510. {
             compass(&painter, r, d.p.camera);
         }
     }
@@ -217,7 +228,7 @@ fn annotate(p: &egui::Painter, r: Rect, w: &World, d: &Document) {
         let c = rgb(o.color);
         let name = if o.channels.iter().any(Option::is_some) {
             let axis = o.channels.iter().position(Option::is_some).unwrap();
-            format!("{}  {:.2}", o.name, pos[axis])
+            format!("{}  ·  {:.2}", o.name, pos[axis])
         } else {
             o.name.clone()
         };

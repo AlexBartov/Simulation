@@ -1,4 +1,5 @@
 //! Document, playback and geometry shared by the desktop UI and its tests.
+mod bounce;
 pub mod mesh;
 pub mod project;
 pub mod render;

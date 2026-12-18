@@ -181,6 +181,38 @@ impl World {
         world
     }
 
+    /// Sample the previous 160 ms of the recording in playback order. The
+    /// traces use depth testing but have no owner, so they cannot be picked.
+    pub fn trails(&mut self, project: &Project) {
+        if project.hold || project.table.is_none() {
+            return;
+        }
+        let (start, end) = project.range();
+        let dt = 0.02 * project.speed.signum();
+        for o in project.objects.iter().filter(|o| o.visible) {
+            let Shape::Sphere { radius } = o.shape else {
+                continue;
+            };
+            if o.channels.iter().all(Option::is_none) {
+                continue;
+            }
+            let mut from = self.points[&o.id];
+            for i in 1..=8 {
+                let t = project.time - dt * i as f64;
+                if !(start..=end).contains(&t) {
+                    break;
+                }
+                let to = project.position(o, project.sample(t));
+                let fade = (9 - i) as f32 / 8.0;
+                if let Some(model) = segment(from, to, radius * 0.22 * fade) {
+                    let color = Vec3::from(BACKGROUND).lerp(Vec3::from(o.color), fade);
+                    self.add(Mesh::Cylinder, model, color.to_array(), None, FLAT, false);
+                }
+                from = to;
+            }
+        }
+    }
+
     fn add(
         &mut self,
         mesh: Mesh,
@@ -264,6 +296,23 @@ impl World {
 mod tests {
     use super::*;
     use crate::{mesh::meshes, project::Example};
+    #[test]
+    fn trails_follow_the_recording_in_both_directions() {
+        let mut p = Example::TwoBalls.open().unwrap();
+        p.time = 1.0;
+        for speed in [1.0, -1.0] {
+            p.speed = speed;
+            let mut w = World::new(&p, Vec2::splat(600.), None, false);
+            let index = Mesh::Cylinder as usize;
+            let first = w.batches[index].len();
+            w.trails(&p);
+            let segment = Mat4::from_cols_array_2d(&w.batches[index][first].model);
+            let end = segment.transform_point3(Vec3::Y);
+            assert!((end.y - w.points[&1].y) * speed as f32 > 0.0);
+            assert_eq!(w.owners[index][first], None);
+        }
+    }
+
     #[test]
     fn pick_visible_comparison_balls() {
         let mut p = Example::Comparison.open().unwrap();

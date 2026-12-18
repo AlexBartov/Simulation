@@ -233,16 +233,19 @@ impl Document {
         self.playing = false;
     }
 
+    pub fn at_end(&self) -> bool {
+        let (a, b) = self.p.range();
+        if self.p.speed > 0. {
+            self.p.time >= b
+        } else {
+            self.p.time <= a
+        }
+    }
+
     pub fn toggle_play(&mut self) {
         let (a, b) = self.p.range();
-        let p = &mut self.p;
-        if !self.playing {
-            if p.speed > 0. && p.time >= b {
-                p.time = a;
-            }
-            if p.speed < 0. && p.time <= a {
-                p.time = b;
-            }
+        if !self.playing && self.at_end() {
+            self.p.time = if self.p.speed > 0. { a } else { b };
         }
         self.playing = !self.playing && a < b;
     }
@@ -300,6 +303,23 @@ impl Document {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    #[test]
+    fn replay_from_the_floor_and_reverse_from_release() {
+        let mut d = Document::example(Example::TwoBalls).unwrap();
+        assert!(!d.at_end());
+        d.toggle_play();
+        assert!(d.playing);
+        d.playing = d.p.advance(20.0);
+        assert!(d.at_end() && !d.playing);
+        d.toggle_play();
+        assert!(d.playing && d.p.time == 0.0);
+        assert!(!d.dirty());
+        d.toggle_play();
+        d.p.speed = -1.0;
+        d.toggle_play();
+        assert!(d.playing && d.p.time == d.p.range().1);
+    }
+
     #[test]
     fn drag_is_one_change_and_undo_preserves_view() {
         let mut d = Document::example(Example::Comparison).unwrap();

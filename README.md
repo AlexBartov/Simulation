@@ -1,6 +1,6 @@
 # Simulation
 
-**[Open the 3D editor in your browser](https://alexbartov.github.io/Simulation/)** · Press **Play** to compare the recording with the ML prediction.
+**[Open the 3D editor in your browser](https://alexbartov.github.io/Simulation/)** · Press **Play** to drop two balls from 10 m. For the neural network, choose **Examples → ML comparison**.
 
 [![Build and test](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml/badge.svg?branch=master)](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml)
 
@@ -18,11 +18,14 @@ Run this from the repository root with a current stable Rust toolchain.
 cargo run --locked --manifest-path editor/Cargo.toml
 ```
 
-The first scene compares the recorded ball height in blue with the model's prediction in orange. Press **Space** to play. Drag along the graph to **3.46 s** to see where the trajectories diverge most. Open **Examples** to switch between the ML comparison, the original bouncing ball and two spring-linked spheres. The spring example uses the original geometry and a generated oscillation.
+Press **Play** or **Space**. Both balls fall under gravity (9.81 m/s²) and hit the floor together. The blue ball retains 60% of its vertical speed after impact, the orange one 75%. Their first rebounds reach 3.60 m and 5.625 m. The recording includes exact contact times. Bounces smaller than 1 cm settle at the floor. **Trails** shows the last 0.16 s of motion, and **Replay** starts a finished run again.
+
+**Examples → ML comparison** plays the original reference in blue and the network prediction in orange. At **3.46 s** the prediction turns around above the floor, near the largest error in this recording. The editor displays both columns as recorded. **Examples** also contains the original bouncing ball and two spring-linked spheres with a generated oscillation.
 
 ```sh
 cargo run --locked --manifest-path editor/Cargo.toml -- --springs
 cargo run --locked --manifest-path editor/Cargo.toml -- --ball
+cargo run --locked --manifest-path editor/Cargo.toml -- --ml
 cargo run --locked --manifest-path editor/Cargo.toml -- legacy/examples/models/BouncingBall.model
 ```
 
@@ -45,7 +48,7 @@ For prebuilt macOS ARM64, Linux x86-64 and static web builds, open a successful 
 | Home / End | Jump to the start or end |
 | Cmd or Ctrl + Z / Shift + Z | Undo / redo |
 | Cmd or Ctrl + D / Delete | Duplicate / delete |
-| F1 / F2 / F3 on desktop | Comparison / ball / springs |
+| F1 / F2 / F3 / F4 on desktop | ML comparison / original ball / springs / two bouncing balls |
 
 Turn on **Hold** to keep a sample until the next timestamp. With Hold off, motion is linearly interpolated. **Reverse**, **Loop** and the speed multiplier work in both directions. The graph shows up to three bound channels, prioritizing the selection.
 
@@ -71,7 +74,7 @@ For a fork, you can also select **Settings → Pages → GitHub Actions** and ru
 
 ## Rendering and shaders
 
-The renderer draws instanced meshes with depth testing and 4× MSAA. The first 16 visible spheres cast analytic soft shadows onto planes. Toggle **Classic Phong** in the Inspector to use camera lighting and the original Phong coefficients on solid objects.
+The renderer draws instanced meshes with depth testing and 4× MSAA. The first 16 visible spheres cast soft shadows that sharpen as each sphere approaches the floor. In the browser the 3D target uses up to 1.5 pixels per UI point to limit GPU load on high-density screens. Text and controls stay at native resolution. Toggle **Classic Phong** in the Inspector to use camera lighting and the original Phong coefficients on solid objects.
 
 | Stage | Rust editor | Original OpenGL |
 | --- | --- | --- |

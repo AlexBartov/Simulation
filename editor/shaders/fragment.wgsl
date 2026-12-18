@@ -7,9 +7,13 @@ fn shadow(point: vec3<f32>, normal: vec3<f32>, light: vec3<f32>) -> f32 {
         let offset = ball.xyz - point;
         let h = dot(offset, normal);
         if (h <= 0.0) { continue; }
-        let ray = offset - light * (h / max(0.25, dot(light, normal)));
-        let radius = ball.w + 0.075 * h;
-        let density = 0.58 / (1.0 + 0.22 * h / ball.w);
+        // A broad overhead light keeps the shadow near the landing point.
+        // As the ball descends, the penumbra shrinks to a contact shadow.
+        let gap = max(h - ball.w, 0.0);
+        let tangent = light - normal * dot(light, normal);
+        let ray = offset - normal * h - tangent * (0.18 * gap);
+        let radius = ball.w + 0.055 * gap;
+        let density = 0.74 / (1.0 + 0.12 * gap / ball.w);
         visibility *= 1.0 - density * (1.0 - smoothstep(0.42, 1.5, length(ray) / radius));
     }
     return visibility;

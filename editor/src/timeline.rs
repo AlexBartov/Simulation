@@ -25,7 +25,13 @@ pub fn controls(ui: &mut Ui, d: &mut Document) {
             {
                 d.step(false);
             }
-            let play = if d.playing { "Pause" } else { "Play" };
+            let play = if d.playing {
+                "Pause"
+            } else if a < b && d.at_end() {
+                "Replay"
+            } else {
+                "Play"
+            };
             if ui
                 .add(
                     Button::new(RichText::new(play).strong().color(INK))

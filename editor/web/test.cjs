@@ -42,6 +42,7 @@ async function checkPlayback(page, mode) {
     return page.keyboard.press('Space')
   }
   const frames = [await ballRows(page, mode, 0)]
+  assert.ok(frames[0].every(y => y > 0 && y < 130), 'Start at release, not halfway through a bounce')
   await toggle()
   for (let i = 1; i <= 5; i++) {
     await page.waitForTimeout(260)
@@ -53,7 +54,7 @@ async function checkPlayback(page, mode) {
   for (let i = 0; i < 2; i++) {
     const ys = frames.map(row => row[i])
     assert.ok(ys.every(Number.isFinite), 'Both balls must be visible')
-    assert.ok(new Set(ys).size >= 3 && Math.max(...ys) - Math.min(...ys) > 60,
+    assert.ok(new Set(ys).size >= 3 && Math.max(...ys) - Math.min(...ys) > 180,
       'Play must visibly move ball ' + i)
   }
   const paused = await ballRows(page, mode, 'paused')
@@ -99,6 +100,12 @@ async function test(browser, mode, width, height) {
       const playing = await save()
       assert.equal(playing.objects.length, 4)
       assert.ok(playing.time > 0, 'Play must advance the simulated clock')
+      assert.deepEqual(playing.table.names, ['TIME', 'blue_y', 'orange_y'])
+      await page.keyboard.press('F1')
+      await page.waitForTimeout(500)
+      const ml = await save()
+      assert.equal(ml.time, 0)
+      assert.deepEqual(ml.table.names, ['TIME', 'y_true', 'y_pred', 'abs_error'])
       await page.keyboard.press('F3')
       await page.waitForTimeout(800)
       await capture('springs')
