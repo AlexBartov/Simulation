@@ -85,6 +85,7 @@ jobs:
           cargo build --locked --manifest-path editor/Cargo.toml --target wasm32-unknown-unknown --profile web
           if [[ -n "${cli:-}" ]]; then wait "$cli"; fi
           bash editor/build-web.sh
+          printf '%s\n' "$GITHUB_SHA" > editor/dist/revision.txt
       - uses: actions/upload-artifact@v6
         with:
           name: Simulation-web
@@ -113,22 +114,88 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" == true ]] &&
-             [[ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" == workflow ]]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::To publish, select GitHub Actions under Settings > Pages, then run Editor on master."
+          repo="repos/$GITHUB_REPOSITORY"
+          if [[ "$(gh api "$repo" --jq .has_pages)" != true ]]; then
+            echo "::notice::Pages is disabled. Choose GitHub Actions in Settings > Pages to publish."
+            exit 0
           fi
+          config=$(gh api "$repo/pages")
+          if jq -e '.build_type == "workflow"' <<< "$config" >/dev/null; then
+            echo "mode=workflow" >> "$GITHUB_OUTPUT"
+          elif jq -e '.source.branch == "gh-pages" and .source.path == "/"' <<< "$config" >/dev/null; then
+            echo "mode=branch" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Unrecognized Pages source. Leaving it unchanged."
+          fi
+          echo "url=$(jq -r .html_url <<< "$config")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
-        if: steps.pages.outputs.enabled == 'true'
+        if: steps.pages.outputs.mode == 'workflow'
         with:
           path: editor/dist
     outputs:
-      publish: ${{ steps.pages.outputs.enabled }}
+      mode: ${{ steps.pages.outputs.mode }}
+      url: ${{ steps.pages.outputs.url }}
+
+  publish-branch:
+    needs: [web, test]
+    if: needs.web.outputs.mode == 'branch' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: gh-pages
+          path: site
+      - uses: actions/download-artifact@v7
+        with:
+          name: Simulation-web
+          path: dist
+      - name: Publish the tested files and request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(cat dist/revision.txt)" = "$GITHUB_SHA"
+          test "$(gh api "$repo/git/ref/heads/master" --jq .object.sha)" = "$GITHUB_SHA"
+          for file in index.html boot.js simulation.js simulation_bg.wasm revision.txt; do
+            test -s "dist/$file"
+            install -m 0644 "dist/$file" "site/$file"
+          done
+          cd site
+          touch .nojekyll
+          git add -- .nojekyll index.html boot.js simulation.js simulation_bg.wasm revision.txt
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Publish editor from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+          # Push events from GITHUB_TOKEN do not reliably trigger a Pages build.
+          gh api --method POST "$repo/pages/builds" --jq .status
+      - name: Verify the public revision and WebAssembly module
+        env:
+          SITE: ${{ needs.web.outputs.url }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..36}; do
+            revision=$(curl -fsSL --max-time 10 "${SITE%/}/revision.txt?ref=$GITHUB_SHA" 2>/dev/null || true)
+            if [[ "$revision" == "$GITHUB_SHA" ]]; then
+              curl -fsSL --retry 3 "${SITE%/}/simulation_bg.wasm?ref=$GITHUB_SHA" | cmp dist/simulation_bg.wasm -
+              echo "Published $GITHUB_SHA to $SITE"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Pages did not serve $GITHUB_SHA within three minutes"
+          exit 1
 
   deploy:
     needs: [web, test]
-    if: needs.web.outputs.publish == 'true' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    if: needs.web.outputs.mode == 'workflow' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write

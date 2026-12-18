@@ -1,5 +1,7 @@
 # Simulation
 
+**[Open the 3D editor in your browser](https://alexbartov.github.io/Simulation/)** · Press **Play** to compare the recording with the ML prediction.
+
 [![Build and test](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml/badge.svg?branch=master)](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml)
 
 Build a 3D scene, bind its objects to columns of a CSV recording and play it back. The desktop and WebAssembly versions share a [Rust editor](editor/src/), an egui interface and a wgpu renderer. The original [Qt and OpenGL project](legacy/) is preserved in full.
@@ -61,9 +63,11 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory editor/dist
 
 Open [localhost:8000](http://localhost:8000/). The `Simulation-web` artifact contains the same static files. Serve its extracted directory over HTTP or HTTPS. All asset paths are relative, including when hosted below `/Simulation/`.
 
-### Publish on GitHub Pages
+### GitHub Pages
 
-In **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. Run the [Editor workflow](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml) on `master` once after enabling Pages. Subsequent pushes to `master` publish the tested web build automatically. Pull requests only build and test.
+After the desktop and browser checks pass on `master`, the [Editor workflow](https://github.com/AlexBartov/Simulation/actions/workflows/editor.yml) publishes the tested static files to the root of `gh-pages`. The [live revision](https://alexbartov.github.io/Simulation/revision.txt) identifies the source commit. Pull requests only build and test.
+
+For a fork, you can also select **Settings → Pages → GitHub Actions** and run the workflow on `master` to deploy directly from the build artifact.
 
 ## Rendering and shaders
 
