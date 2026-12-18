@@ -1,7 +1,0 @@
-[package]
-name = "simulation"
-version = "0.1.0"
-edition = "2021"
-rust-version = "1.61"
-description = "Sample numeric trajectories at absolute times and compare simulation results"
-publish = false
