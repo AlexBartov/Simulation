@@ -7,6 +7,11 @@ const root = process.env.EDITOR_URL || 'http://127.0.0.1:8942/Simulation/'
 async function test(browser, mode, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme: mode === 'dark' ? 'dark' : 'light', hasTouch: mode === 'phone' })
   const errors = []
+  const modules = new Map()
+  page.on('request', request => {
+    const url = new URL(request.url())
+    modules.set(url.pathname.split('/').pop(), url.searchParams.get('v'))
+  })
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', m => {
     if (m.type() === 'error' || m.type() === 'warning') console.log(mode, m.text().slice(0, 500))
@@ -25,6 +30,10 @@ async function test(browser, mode, width, height) {
     await page.goto(root)
     await page.waitForFunction(() => document.querySelector('progress').offsetWidth === 0, null, {timeout: 30000})
     assert.ok(await page.locator('main').isHidden(), await page.locator('#status').textContent())
+    const version = modules.get('boot.js')
+    assert.ok(version, 'Missing loader cache key')
+    assert.equal(modules.get('simulation.js'), version)
+    assert.equal(modules.get('simulation_bg.wasm'), version)
     await page.waitForTimeout(1000)
     const image = await capture('initial')
     assert.ok(image.length > 20000, 'Expected a rendered canvas')

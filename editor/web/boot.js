@@ -43,8 +43,9 @@ window.simulationSave = (name, text) => {
 }
 
 async function start() {
-  const {default: init, start_editor, open_file} = await import('./simulation.js')
-  await init()
+  const version = new URL(import.meta.url).search
+  const {default: init, start_editor, open_file} = await import('./simulation.js' + version)
+  await init({module_or_path: new URL('./simulation_bg.wasm' + version, import.meta.url)})
   file.onchange = async () => {
     const source = file.files[0]
     if (!source) return

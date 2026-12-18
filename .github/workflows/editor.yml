@@ -174,7 +174,13 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Publish editor from $GITHUB_SHA"
-            git push origin HEAD:gh-pages
+            if ! git push origin HEAD:gh-pages; then
+              # A retried push can race with the first successful update.
+              # Only accept a failed push if the exact commit is already live.
+              remote=$(gh api "$repo/git/ref/heads/gh-pages" --jq .object.sha)
+              test "$remote" = "$(git rev-parse HEAD)"
+              echo "Confirmed the same commit is already on gh-pages"
+            fi
           fi
           # A branch push can already have queued a build. Request one only
           # if GitHub has not scheduled a deployment for this exact revision.
